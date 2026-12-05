@@ -38,10 +38,10 @@ scenario() {
 }
 
 case "$WHICH" in
-  all) scenario secret gitleaks; scenario sast semgrep; scenario dependency pip-audit ;;
+  all) scenario secret gitleaks; scenario sast semgrep; scenario dependency '(trivy-deps|pip-audit)' ;;
   secret) scenario secret gitleaks ;;
   sast) scenario sast semgrep ;;
-  dependency) scenario dependency pip-audit ;;
+  dependency) scenario dependency '(trivy-deps|pip-audit)' ;;
   *) die "unknown scenario $WHICH" ;;
 esac
 exit $FAILED
