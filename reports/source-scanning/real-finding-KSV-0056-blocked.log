@@ -1,0 +1,26 @@
+[12:14:05] ---- stage: test ----
+................                                                         [100%]
+16 passed in 3.40s
+..................                                                       [100%]
+18 passed in 0.23s
+[12:14:15] ---- stage: source-scan ----
+[12:14:17] semgrep: exit 0
+[12:14:18] gitleaks-tree: exit 0
+[12:14:18] gitleaks-history: exit 0
+[12:14:19] trivy-deps: exit 1
+[12:14:20] trivy-config: exit 0
+[12:14:26] pip-audit-source: exit 0
+[12:14:26] ---- stage: source-gate ----
+
+=== SECURITY GATE (source): BLOCKED ===
+  NOTE     DEGRADED: trivy-deps: scanner failed with exit code 1 (see trivy-deps.log). Used pip-audit (Python packages only). Operating-system package CVEs were NOT checked.
+  WARN     trivy-config       MEDIUM   KSV-0013  kubernetes/base/20-deployment.yaml  Image tag ":latest" used
+  WARN     trivy-config       MEDIUM   KSV-0048  kubernetes/rbac/rbac.yaml  Manage Kubernetes workloads and pods
+  WARN     trivy-config       MEDIUM   KSV-0049  kubernetes/rbac/rbac.yaml  Manage configmaps
+  BLOCK    trivy-config       HIGH     KSV-0056  kubernetes/rbac/rbac.yaml  Manage Kubernetes networking
+  WARN     trivy-config       LOW      KSV-0039  kubernetes/security/namespace.yaml  limit range usage
+  totals: {'BLOCK': 1, 'WARN': 4, 'EXCEPTED': 0}
+PASS   test
+PASS   source-scan
+FAIL   source-gate (exit 1)
+commit 42f71815848d: PIPELINE FAILED at source-gate; later stages not executed
