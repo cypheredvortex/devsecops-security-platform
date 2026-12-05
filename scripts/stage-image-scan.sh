@@ -13,8 +13,11 @@ run trivy-image-config trivy image "${TR[@]}" --scanners secret,misconfig --imag
   --skip-check-update --output "$OUT/trivy-image-config.json" "$TAG"
 
 # Inventory of Python packages actually inside the image, for the degraded-mode audit.
-docker run --rm --network none "$ID" python3 -c \
-  'import importlib.metadata as m, glob; print("\n".join(sorted(f"{d.metadata[\"Name\"]}=={d.version}" for d in m.distributions(path=glob.glob("/opt/venv/lib/python*/site-packages")))))' \
-  > "$OUT/image-packages.txt"
+docker run --rm --network none "$ID" python3 -c '
+import glob, importlib.metadata as md
+for d in md.distributions(path=glob.glob("/opt/venv/lib/python*/site-packages")):
+    print(d.metadata["Name"] + "==" + d.version)
+' > "$OUT/image-packages.txt" || die "could not inventory the image"
+[ -s "$OUT/image-packages.txt" ] || die "image inventory is empty"
 run pip-audit-image pip-audit --no-deps --disable-pip -r "$OUT/image-packages.txt" -f json -o "$OUT/pip-audit-image.json"
 exit 0
