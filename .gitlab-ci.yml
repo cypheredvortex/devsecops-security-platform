@@ -1,0 +1,61 @@
+# Requires a self-managed runner on the machine that hosts Docker, the registry and the cluster.
+# Runner: shell executor, tag "devsecops-local". Tools: see scripts/install-tools.sh.
+# CI/CD variable DEPLOY_KUBECONFIG: type "File", protected; create with scripts/deployer-kubeconfig.sh.
+stages: [test, source-security, build, image-security, publish, deploy]
+
+default:
+  tags: [devsecops-local]
+  interruptible: true
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS == null
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+variables:
+  GIT_DEPTH: "0"            # gitleaks needs full history
+  REPORTS: "$CI_PROJECT_DIR/.run"
+
+unit-tests:
+  stage: test
+  script: [scripts/stage-test.sh]
+  artifacts: {when: always, paths: [.run/], reports: {junit: .run/pipeline/*.xml}}
+
+source-gate:
+  stage: source-security
+  script:
+    - scripts/stage-source-scan.sh
+    - python3 scripts/gate.py source .run/source-scanning
+  artifacts: {when: always, paths: [.run/]}
+
+build-image:
+  stage: build
+  script: [scripts/stage-build.sh]
+  needs: [unit-tests, source-gate]
+  artifacts: {paths: [.run/]}
+
+image-gate:
+  stage: image-security
+  script:
+    - scripts/stage-image-scan.sh
+    - python3 scripts/gate.py image .run/image-scanning
+  needs: [{job: build-image, artifacts: true}]
+  artifacts: {when: always, paths: [.run/]}
+
+publish-image:
+  stage: publish
+  script: [scripts/stage-publish.sh]
+  needs: [{job: image-gate, artifacts: true}]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  artifacts: {paths: [.run/]}
+
+deploy:
+  stage: deploy
+  script: [scripts/stage-deploy.sh]
+  needs: [{job: publish-image, artifacts: true}]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  environment: {name: local}
+  resource_group: local-cluster

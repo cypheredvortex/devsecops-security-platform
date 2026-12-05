@@ -1,0 +1,2 @@
+# Severity filtering is intentionally NOT done here: the gate sees everything and decides.
+timeout: 10m

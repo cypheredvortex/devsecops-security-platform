@@ -1,0 +1,4 @@
+**
+!app/requirements.txt
+!app/src/app.py
+!docker/wheels

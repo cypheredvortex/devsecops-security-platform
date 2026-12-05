@@ -1,0 +1,6 @@
+title = "devsecops-platform"
+
+[extend]
+useDefault = true
+
+# No path or value allowlists. Accepted findings go through security/policies/exceptions.json.

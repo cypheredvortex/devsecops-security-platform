@@ -1,0 +1,98 @@
+rules:
+  - id: sql-injection-string-built-query
+    languages: [python]
+    severity: ERROR
+    message: SQL built from strings. Use parameterised queries.
+    metadata: {cwe: CWE-89}
+    pattern-either:
+      - pattern: $DB.execute(f"...", ...)
+      - pattern: $DB.execute($Q % $V, ...)
+      - pattern: $DB.execute($Q + $V, ...)
+      - pattern: $DB.execute("...".format(...), ...)
+      - patterns:
+          - pattern-inside: |
+              $Q = f"..."
+              ...
+          - pattern: $DB.execute($Q, ...)
+  - id: command-injection-shell-true
+    languages: [python]
+    severity: ERROR
+    message: Shell execution with a dynamic command.
+    metadata: {cwe: CWE-78}
+    pattern-either:
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - patterns:
+          - pattern: os.system($C)
+          - pattern-not: os.system("...")
+  - id: dynamic-code-execution
+    languages: [python]
+    severity: ERROR
+    message: eval/exec on dynamic input.
+    metadata: {cwe: CWE-95}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: exec($X)
+      - pattern-not: eval("...")
+  - id: unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Unsafe deserialisation (pickle / yaml.load without SafeLoader).
+    metadata: {cwe: CWE-502}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - patterns:
+          - pattern: yaml.load(...)
+          - pattern-not: yaml.load(..., Loader=yaml.SafeLoader)
+  - id: hardcoded-credential
+    languages: [python]
+    severity: ERROR
+    message: Hardcoded credential.
+    metadata: {cwe: CWE-798}
+    patterns:
+      - pattern-either:
+          - pattern: $NAME = "$VALUE"
+          - pattern: $OBJ["$NAME"] = "$VALUE"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(password|passwd|secret|api_?key|token)$
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: .{6,}
+    paths:
+      exclude: ["**/tests/**"]
+  - id: weak-password-hash
+    languages: [python]
+    severity: ERROR
+    message: MD5/SHA1 are unsuitable for passwords or integrity.
+    metadata: {cwe: CWE-327}
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+  - id: flask-debug-enabled
+    languages: [python]
+    severity: ERROR
+    message: Flask debug mode allows remote code execution.
+    metadata: {cwe: CWE-489}
+    pattern: $APP.run(..., debug=True, ...)
+  - id: tls-verification-disabled
+    languages: [python]
+    severity: ERROR
+    message: TLS certificate verification disabled.
+    metadata: {cwe: CWE-295}
+    pattern: requests.$F(..., verify=False, ...)
+  - id: token-without-expiry
+    languages: [python]
+    severity: WARNING
+    message: Token verified without max_age.
+    metadata: {cwe: CWE-613}
+    patterns:
+      - pattern: $S.loads($T)
+      - metavariable-regex: {metavariable: $S, regex: (?i).*serializer.*}
+  - id: bind-all-interfaces
+    languages: [python]
+    severity: WARNING
+    message: Service bound to all interfaces; confirm this is intended.
+    metadata: {cwe: CWE-668}
+    pattern: $APP.run(..., host="0.0.0.0", ...)

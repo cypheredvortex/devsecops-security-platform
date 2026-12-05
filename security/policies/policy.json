@@ -1,0 +1,8 @@
+{
+  "semgrep":   {"block": ["ERROR"], "warn": ["WARNING", "INFO"]},
+  "gitleaks":  {"block_all": true},
+  "dependencies": {"block": ["CRITICAL", "HIGH"], "warn": ["MEDIUM", "LOW", "UNKNOWN"]},
+  "misconfig": {"block": ["CRITICAL", "HIGH"], "warn": ["MEDIUM", "LOW"]},
+  "image":     {"block": ["CRITICAL", "HIGH"], "warn": ["MEDIUM", "LOW", "UNKNOWN"], "block_unfixed": false},
+  "exceptions": {"max_validity_days": 90}
+}
