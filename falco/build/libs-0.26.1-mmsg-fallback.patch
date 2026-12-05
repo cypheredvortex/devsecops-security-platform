@@ -1,0 +1,18 @@
+diff --git a/userspace/libpman/src/events_prog_table.c b/userspace/libpman/src/events_prog_table.c
+index b58587c..6f74da2 100644
+--- a/userspace/libpman/src/events_prog_table.c
++++ b/userspace/libpman/src/events_prog_table.c
+@@ -139,11 +139,11 @@ event_prog_t exit_event_progs_table[PPM_EVENT_MAX][MAX_FEATURE_CHECKS] = {
+         [PPME_SYSCALL_SELECT_X] = {{.name = "select_x"}},
+         [PPME_SYSCALL_SPLICE_X] = {{.name = "splice_x"}},
+         [PPME_SOCKET_RECVMMSG_X] = {{.name = "recvmmsg_x",
+-                                     .feat = BPF_FUNC_loop,
++                                     .feat = 9999, /* force recvmmsg_old_x on this VM */
+                                      .needs_bpf_atomics = true},
+                                     {.name = "recvmmsg_old_x"}},
+         [PPME_SOCKET_SENDMMSG_X] = {{.name = "sendmmsg_x",
+-                                     .feat = BPF_FUNC_loop,
++                                     .feat = 9999, /* force sendmmsg_old_x on this VM */
+                                      .needs_bpf_atomics = true},
+                                     {.name = "sendmmsg_old_x"}},
+         [PPME_SYSCALL_SEMOP_X] = {{.name = "semop_x"}},

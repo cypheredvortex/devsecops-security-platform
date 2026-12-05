@@ -1,0 +1,11 @@
+# Minimal configuration. Rules files are passed by scripts/falco.sh.
+engine:
+  kind: modern_ebpf
+json_output: true
+json_include_output_property: true
+stdout_output:
+  enabled: true
+syslog_output:
+  enabled: false
+priority: debug
+buffered_outputs: false

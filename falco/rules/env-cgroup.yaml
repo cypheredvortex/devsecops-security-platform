@@ -1,0 +1,4 @@
+# Environment macros for a Falco built WITHOUT the container plugin (used for the verified results).
+# The workload is recognised as: a process inside a Kubernetes pod cgroup running as the app UID.
+- macro: app_container
+  condition: (thread.cgroups contains "/kubepods" and user.uid=10001)

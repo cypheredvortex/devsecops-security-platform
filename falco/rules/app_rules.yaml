@@ -1,0 +1,70 @@
+# Custom rules for the devsecops-app workload. Load an env-*.yaml file first.
+- list: app_shells
+  items: [sh, bash, dash, zsh, ash, ksh]
+- list: app_processes
+  items: [gunicorn, python3, python3.12]
+- list: app_priv_tools
+  items: [su, sudo, mount, umount, nsenter, unshare, capsh, newgrp, passwd, chroot]
+- list: app_sensitive_files
+  items: [/etc/shadow, /etc/gshadow, /etc/sudoers, /proc/1/environ]
+
+- macro: app_exec
+  condition: (evt.type in (execve, execveat) and app_container)
+- macro: app_open
+  condition: (evt.type in (open, openat, openat2) and app_container)
+
+- rule: App Shell Spawned
+  desc: A shell started inside the application container, which never needs one.
+  condition: app_exec and proc.name in (app_shells)
+  output: "Shell in app container (cmd=%proc.cmdline parent=%proc.pname uid=%user.uid tty=%proc.tty cgroup=%thread.cgroup.memory)"
+  priority: WARNING
+  tags: [devsecops, mitre_execution]
+
+- rule: App Unexpected Process
+  desc: A program outside the application's known set was executed.
+  condition: app_exec and not proc.name in (app_processes) and not proc.name in (app_shells) and not proc.name in (app_priv_tools)
+  output: "Unexpected process in app container (proc=%proc.name cmd=%proc.cmdline exe=%proc.exepath parent=%proc.pname cgroup=%thread.cgroup.memory)"
+  priority: WARNING
+  tags: [devsecops, mitre_execution]
+
+- rule: App Inline Interpreter Code
+  desc: The Python interpreter was given code on the command line, a way around the process allow-list.
+  condition: app_exec and proc.name startswith python and proc.cmdline contains " -c "
+  output: "Inline interpreter code in app container (cmd=%proc.cmdline parent=%proc.pname cgroup=%thread.cgroup.memory)"
+  priority: NOTICE
+  tags: [devsecops, mitre_execution]
+
+- rule: App Sensitive File Access
+  desc: Attempt (successful or not) to open credential files or a service account token.
+  condition: >
+    app_open and (fd.name in (app_sensitive_files) or evt.arg.name in (app_sensitive_files)
+    or fd.name startswith /var/run/secrets/kubernetes.io or evt.arg.name startswith /var/run/secrets/kubernetes.io)
+  output: "Sensitive file access in app container (file=%evt.arg.name cmd=%proc.cmdline result=%evt.res cgroup=%thread.cgroup.memory)"
+  priority: CRITICAL
+  tags: [devsecops, mitre_credential_access]
+
+- rule: App Privilege Tool Executed
+  desc: A tool used to change identity, mounts or namespaces was executed.
+  condition: app_exec and proc.name in (app_priv_tools)
+  output: "Privilege-related tool in app container (cmd=%proc.cmdline parent=%proc.pname uid=%user.uid cgroup=%thread.cgroup.memory)"
+  priority: CRITICAL
+  tags: [devsecops, mitre_privilege_escalation]
+
+- rule: App Write To System Path
+  desc: Attempt to create or modify files below system or application directories (blocked by the read-only root).
+  condition: >
+    app_open and evt.is_open_write=true and
+    (evt.arg.name startswith /etc/ or evt.arg.name startswith /usr/ or evt.arg.name startswith /bin/
+     or evt.arg.name startswith /sbin/ or evt.arg.name startswith /srv/ or evt.arg.name startswith /opt/)
+  output: "Write attempt below system path (file=%evt.arg.name cmd=%proc.cmdline result=%evt.res cgroup=%thread.cgroup.memory)"
+  priority: ERROR
+  tags: [devsecops, mitre_persistence]
+
+- rule: App Outbound Connection
+  desc: The API only accepts connections; an outbound IP connection suggests exfiltration or a reverse shell.
+  condition: >
+    evt.type=connect and app_container and fd.type in (ipv4, ipv6)
+    and not fd.sip in ("127.0.0.1", "::1")
+  output: "Outbound connection from app container (connection=%fd.name cmd=%proc.cmdline result=%evt.res cgroup=%thread.cgroup.memory)"
+  priority: WARNING
+  tags: [devsecops, mitre_command_and_control]

@@ -1,0 +1,21 @@
+diff --git a/userspace/libpman/src/configuration.c b/userspace/libpman/src/configuration.c
+index cb85bc5..524ad6c 100644
+--- a/userspace/libpman/src/configuration.c
++++ b/userspace/libpman/src/configuration.c
+@@ -16,6 +16,7 @@ limitations under the License.
+ 
+ */
+ 
++#include <errno.h>
+ #include "state.h"
+ #include "support_probing.h"
+ 
+@@ -167,7 +168,7 @@ int pman_init_state(falcosecurity_log_fn log_fn,
+ 	struct rlimit rl = {0};
+ 	rl.rlim_max = RLIM_INFINITY;
+ 	rl.rlim_cur = rl.rlim_max;
+-	if(setrlimit(RLIMIT_MEMLOCK, &rl)) {
++	if(setrlimit(RLIMIT_MEMLOCK, &rl) && errno != EPERM) {  /* kernel >= 5.11 does not need it */
+ 		log_errorf("unable to bump RLIMIT_MEMLOCK to RLIM_INFINITY");
+ 		return -1;
+ 	}

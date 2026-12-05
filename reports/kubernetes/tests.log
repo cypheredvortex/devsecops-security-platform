@@ -1,0 +1,20 @@
+[12:19:49] PASS pod ready
+[12:19:58] PASS service: health, register, login, profile, anonymous refused [200 201 200 200 401]
+[12:19:58] PASS netpol: labelled client reaches app [open]
+[12:19:58] PASS netpol: unlabelled pod cannot reach app [blocked]
+[12:19:58] PASS netpol: app has no egress to API server [blocked]
+[12:19:59] PASS runs as uid 10001 [10001]
+[12:19:59] PASS root filesystem read-only [readonly]
+[12:19:59] PASS no service account token mounted [absent]
+[12:19:59] PASS all capabilities dropped [0000000000000000]
+[12:19:59] PASS admission: foreign image refused
+[12:20:00] PASS admission: mutable tag refused
+[12:20:00] PASS pod security: privileged pod refused
+[12:20:00] PASS rbac: deployer may update deployments [yes]
+[12:20:00] PASS rbac: deployer may not get secrets -n devsecops [no]
+[12:20:00] PASS rbac: deployer may not create pods --subresource=exec -n devsecops [no]
+[12:20:00] PASS rbac: deployer may not create rolebindings.rbac.authorization.k8s.io -n devsecops [no]
+[12:20:00] PASS rbac: deployer may not patch services -n devsecops [no]
+[12:20:01] PASS rbac: deployer may not patch deployments.apps -n kube-system [no]
+[12:20:01] PASS rbac: deployer may not patch namespaces [no]
+[12:20:01] PASS rbac: app account may not list pods [no]
