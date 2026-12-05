@@ -1,0 +1,20 @@
+# /etc/rancher/k3s/config.yaml - based on the K3s CIS hardening guide
+protect-kernel-defaults: true
+secrets-encryption: true
+kube-apiserver-arg:
+  - "admission-control-config-file=/var/lib/rancher/k3s/server/admission.yaml"
+  - "audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log"
+  - "audit-policy-file=/var/lib/rancher/k3s/server/audit-policy.yaml"
+  - "audit-log-maxage=30"
+  - "audit-log-maxbackup=10"
+  - "audit-log-maxsize=100"
+  - "service-account-extend-token-expiration=false"
+  - "request-timeout=300s"
+kube-controller-manager-arg:
+  - "terminated-pod-gc-threshold=100"
+kubelet-arg:
+  - "read-only-port=0"
+  - "streaming-connection-idle-timeout=5m"
+  - "make-iptables-util-chains=true"
+  - "pod-max-pids=1024"
+  - "tls-cipher-suites=TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384"

@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: devsecops-app, namespace: devsecops, labels: {app: devsecops-app}}
+spec:
+  replicas: 1            # SQLite on an emptyDir: a single replica, data is lost with the pod
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  selector: {matchLabels: {app: devsecops-app}}
+  template:
+    metadata: {labels: {app: devsecops-app}}
+    spec:
+      serviceAccountName: devsecops-app
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: app
+          image: __IMAGE__
+          ports: [{containerPort: 8080}]
+          envFrom: [{configMapRef: {name: devsecops-app}}]
+          env:
+            - name: APP_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: devsecops-app, key: secret-key}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}, initialDelaySeconds: 10, periodSeconds: 20}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: data, emptyDir: {sizeLimit: 64Mi}}
+        - {name: tmp, emptyDir: {sizeLimit: 16Mi, medium: Memory}}

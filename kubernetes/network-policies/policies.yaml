@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: devsecops}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# Only pods labelled access=app-client, in this namespace, may reach the API. The app needs no egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-clients-to-app, namespace: devsecops}
+spec:
+  podSelector: {matchLabels: {app: devsecops-app}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {access: app-client}}}]
+      ports: [{protocol: TCP, port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-client-egress-to-app, namespace: devsecops}
+spec:
+  podSelector: {matchLabels: {access: app-client}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: devsecops-app}}}]
+      ports: [{protocol: TCP, port: 8080}]
