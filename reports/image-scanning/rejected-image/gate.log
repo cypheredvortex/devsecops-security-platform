@@ -1,0 +1,13 @@
+[17:04:52] trivy-image-vuln: exit 1
+[17:04:55] trivy-image-config: exit 0
+[17:04:56] pip-audit-image: exit 0
+
+=== SECURITY GATE (image): BLOCKED ===
+  NOTE     DEGRADED: trivy-image-vuln: scanner failed with exit code 1 (see trivy-image-vuln.log). Used pip-audit (Python packages only). Operating-system package CVEs were NOT checked.
+  BLOCK    trivy-image-config HIGH     DS-0002  devsecops-app-bad:demo  Image user should not be 'root'
+  WARN     trivy-image-config LOW      DS-0026  devsecops-app-bad:demo  No HEALTHCHECK defined
+  BLOCK    trivy-image-config SECRET   aws-access-key-id  /srv/credentials.py  line 2
+  BLOCK    trivy-image-config SECRET   github-pat  /srv/credentials.py  line 3
+  totals: {'BLOCK': 3, 'WARN': 1, 'EXCEPTED': 0}
+[17:04:56] ERROR: image gate has not passed
+[17:04:56] PASS image rejected by gate 2 and not published

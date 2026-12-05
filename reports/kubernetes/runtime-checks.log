@@ -1,0 +1,5 @@
+app Secret as stored in the datastore starts with: b'k8s:enc:aescbc:v1:aesc'
+audit log entries for pods/exec: 118
+Encryption Status: Enabled
+Current Rotation Stage: start
+Server Encryption Hashes: All hashes match

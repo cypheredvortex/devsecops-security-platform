@@ -4,7 +4,7 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 K3S=v1.34.9+k3s1; TRIVY=0.77.0; KB=0.17.0; GL=8.24.3; REG=3.0.0
-apt-get update -q && apt-get install -y -q curl jq openssl
+apt-get update -q && apt-get install -y -q curl jq openssl git python3-pip python3-venv
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT; cd "$T"
 G=https://github.com
 get() { curl -fsSL --retry 3 -o "${2:-$(basename "$1")}" "$1"; }

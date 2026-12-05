@@ -1,0 +1,43 @@
+{
+  "stage": "source",
+  "verdict": "PASS",
+  "degraded": true,
+  "errors": [],
+  "notes": [
+    "DEGRADED: trivy-deps: scanner failed with exit code 1 (see trivy-deps.log). Used pip-audit (Python packages only). Operating-system package CVEs were NOT checked."
+  ],
+  "findings": [
+    {
+      "tool": "trivy-config",
+      "rule": "KSV-0013",
+      "path": "kubernetes/base/20-deployment.yaml",
+      "severity": "MEDIUM",
+      "detail": "Image tag \":latest\" used",
+      "action": "WARN"
+    },
+    {
+      "tool": "trivy-config",
+      "rule": "KSV-0048",
+      "path": "kubernetes/rbac/rbac.yaml",
+      "severity": "MEDIUM",
+      "detail": "Manage Kubernetes workloads and pods",
+      "action": "WARN"
+    },
+    {
+      "tool": "trivy-config",
+      "rule": "KSV-0049",
+      "path": "kubernetes/rbac/rbac.yaml",
+      "severity": "MEDIUM",
+      "detail": "Manage configmaps",
+      "action": "WARN"
+    },
+    {
+      "tool": "trivy-config",
+      "rule": "KSV-0039",
+      "path": "kubernetes/security/namespace.yaml",
+      "severity": "LOW",
+      "detail": "limit range usage",
+      "action": "WARN"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+[17:04:16] PASS secret: blocked by gitleaks; deployment unchanged (2 localhost:5000/devsecops-app@sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2)
+[17:04:32] PASS sast: blocked by semgrep; deployment unchanged (2 localhost:5000/devsecops-app@sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2)
+[17:04:51] PASS dependency: blocked by pip-audit; deployment unchanged (2 localhost:5000/devsecops-app@sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2)

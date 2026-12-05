@@ -1,0 +1,10 @@
+[17:06:23] falco running; alerts: /home/claude/devsecops-security-platform/.run/runtime-detection/alerts.jsonl
+[17:06:41] PASS no alert during 30 requests, probes and 15 s idle
+[17:06:45] PASS App Shell Spawned  <=  sh -c exit 0
+[17:06:48] PASS App Unexpected Process  <=  id
+[17:06:51] PASS App Inline Interpreter Code  <=  python3 -c pass
+[17:06:54] PASS App Sensitive File Access  <=  python3 -c open("/etc/shadow")
+[17:06:57] PASS App Privilege Tool Executed  <=  unshare --mount true
+[17:07:01] PASS App Write To System Path  <=  python3 -c open("/etc/devsecops-test","w")
+[17:07:04] PASS App Outbound Connection  <=  python3 -c import socket; s=socket.socket(); s.settimeout(2); s.connect(("192.0.2.10",4444))
+[17:07:04] PASS all 10 alerts belong to pod devsecops-app-6fd44dc8f6-wflcj (uid f1fd07ac-ef85-47f7-9d96-ec2901fc69ea)

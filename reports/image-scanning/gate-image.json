@@ -1,0 +1,10 @@
+{
+  "stage": "image",
+  "verdict": "PASS",
+  "degraded": true,
+  "errors": [],
+  "notes": [
+    "DEGRADED: trivy-image-vuln: scanner failed with exit code 1 (see trivy-image-vuln.log). Used pip-audit (Python packages only). Operating-system package CVEs were NOT checked."
+  ],
+  "findings": []
+}

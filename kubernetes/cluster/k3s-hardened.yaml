@@ -1,3 +1,4 @@
+# managed-by: devsecops-security-platform
 # /etc/rancher/k3s/config.yaml - based on the K3s CIS hardening guide
 protect-kernel-defaults: true
 secrets-encryption: true

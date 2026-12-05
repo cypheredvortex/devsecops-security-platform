@@ -1,0 +1,8 @@
+2026-12-05T17:02:14Z	INFO	Loaded	file_path="/tmp/tmp.v2fsP9sfNn/src/security/trivy/trivy.yaml"
+2026-12-05T17:02:14Z	INFO	[vulndb] Need to update DB
+2026-12-05T17:02:14Z	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-05T17:02:14Z	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-05T17:02:14Z	FATAL	Fatal error	run error: init error: DB error: failed to download vulnerability DB: OCI artifact error: failed to download vulnerability DB: failed to download artifact from mirror.gcr.io/aquasec/trivy-db:2: OCI repository error: 1 error occurred:
+	* Get "https://mirror.gcr.io/v2/": Forbidden (agent proxy: no rule or network setting allows this host)
+
+

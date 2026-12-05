@@ -1,0 +1,114 @@
+[17:01:56] ---- stage: test ----
+................                                                         [100%]
+16 passed in 2.52s
+..................                                                       [100%]
+18 passed in 0.06s
+[17:02:04] ---- stage: source-scan ----
+[17:02:06] semgrep: exit 0
+[17:02:07] gitleaks-tree: exit 0
+[17:02:07] gitleaks-history: exit 0
+[17:02:07] trivy-deps: exit 1
+[17:02:08] trivy-config: exit 0
+[17:02:13] pip-audit-source: exit 0
+[17:02:13] ---- stage: source-gate ----
+
+=== SECURITY GATE (source): PASS ===
+  NOTE     DEGRADED: trivy-deps: scanner failed with exit code 1 (see trivy-deps.log). Used pip-audit (Python packages only). Operating-system package CVEs were NOT checked.
+  WARN     trivy-config       MEDIUM   KSV-0013  kubernetes/base/20-deployment.yaml  Image tag ":latest" used
+  WARN     trivy-config       MEDIUM   KSV-0048  kubernetes/rbac/rbac.yaml  Manage Kubernetes workloads and pods
+  WARN     trivy-config       MEDIUM   KSV-0049  kubernetes/rbac/rbac.yaml  Manage configmaps
+  WARN     trivy-config       LOW      KSV-0039  kubernetes/security/namespace.yaml  limit range usage
+  totals: {'BLOCK': 0, 'WARN': 4, 'EXCEPTED': 0}
+[17:02:13] ---- stage: build ----
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.42kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/devsecops-base:noble
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 96B done
+#3 DONE 0.0s
+
+#4 [build 1/5] FROM docker.io/library/devsecops-base:noble@sha256:2907d5fe7c4fc5d36886308cb959d3726f50941e95e71e1e18e391a9d962ce74
+#4 resolve docker.io/library/devsecops-base:noble@sha256:2907d5fe7c4fc5d36886308cb959d3726f50941e95e71e1e18e391a9d962ce74 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 924.81kB 0.0s done
+#5 DONE 0.0s
+
+#6 [stage-1 2/5] RUN echo 'app:x:10001:10001::/nonexistent:/usr/sbin/nologin' >> /etc/passwd  && echo 'app:x:10001:' >> /etc/group  && mkdir /data && chown 10001:10001 /data
+#6 CACHED
+
+#7 [build 3/5] COPY app/requirements.txt .
+#7 CACHED
+
+#8 [stage-1 4/5] COPY --chmod=0444 app/src/app.py /srv/app.py
+#8 CACHED
+
+#9 [build 5/5] RUN python3 -m venv /opt/venv  && if ls /wheels/*.whl >/dev/null 2>&1; then SRC="--no-index --find-links=/wheels"; else SRC=""; fi  && /opt/venv/bin/pip install --no-cache-dir --require-hashes $SRC -r requirements.txt  && /opt/venv/bin/pip uninstall -y pip
+#9 CACHED
+
+#10 [stage-1 3/5] COPY --from=build /opt/venv /opt/venv
+#10 CACHED
+
+#11 [build 2/5] WORKDIR /build
+#11 CACHED
+
+#12 [build 4/5] COPY docker/wheels/ /wheels/
+#12 CACHED
+
+#13 [stage-1 5/5] WORKDIR /srv
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 exporting manifest sha256:5d0888b249e2c7cf1ec670eae5774d948e0f710ce4605975ed7314f310495a88 done
+#14 exporting config sha256:7b8df5d3aedfc23061c4d754b0fbbff8b471aaf0ab50d77e53fc1fd03e7a1b57 done
+#14 exporting attestation manifest sha256:6974dd7f748a3c43fd77521ab28c8ec37944b4ff2e0bab1f88a9a0ca8ddd5860 done
+#14 exporting manifest list sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2
+#14 exporting manifest list sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2 done
+#14 naming to docker.io/library/devsecops-app:6bb3057bbc06 done
+#14 unpacking to docker.io/library/devsecops-app:6bb3057bbc06 done
+#14 DONE 0.1s
+[17:02:14] built devsecops-app:6bb3057bbc06 sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2
+[17:02:14] ---- stage: image-scan ----
+[17:02:14] trivy-image-vuln: exit 1
+[17:02:15] trivy-image-config: exit 0
+[17:02:18] pip-audit-image: exit 0
+[17:02:18] ---- stage: image-gate ----
+
+=== SECURITY GATE (image): PASS ===
+  NOTE     DEGRADED: trivy-image-vuln: scanner failed with exit code 1 (see trivy-image-vuln.log). Used pip-audit (Python packages only). Operating-system package CVEs were NOT checked.
+  totals: {'BLOCK': 0, 'WARN': 0, 'EXCEPTED': 0}
+[17:02:19] ---- stage: publish ----
+The push refers to repository [localhost:5000/devsecops-app]
+4f4fb700ef54: Layer already exists
+e82415aef4ff: Layer already exists
+d5411c5d7158: Pushed
+324707dc779d: Layer already exists
+44136fa355b3: Already exists
+8c867c5d7d06: Layer already exists
+d827e3627fba: Layer already exists
+6bb3057bbc06: digest: sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2 size: 856
+[17:02:19] approved image: localhost:5000/devsecops-app@sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2
+[17:02:19] ---- stage: deploy ----
+configmap/devsecops-app unchanged
+deployment.apps/devsecops-app configured
+Waiting for deployment "devsecops-app" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "devsecops-app" rollout to finish: 1 old replicas are pending termination...
+deployment "devsecops-app" successfully rolled out
+[17:02:21] deployed and healthy: localhost:5000/devsecops-app@sha256:f39bca7c5492808b3a996bc3f781ef1ea4956c3afdefe4db756f2695e9a550c2
+PASS   test
+PASS   source-scan
+PASS   source-gate
+PASS   build
+PASS   image-scan
+PASS   image-gate
+PASS   publish
+PASS   deploy
+commit 6bb3057bbc06: PIPELINE SUCCEEDED

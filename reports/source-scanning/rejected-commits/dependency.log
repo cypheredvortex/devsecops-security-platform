@@ -1,0 +1,62 @@
+[17:04:34] ---- stage: test ----
+................                                                         [100%]
+16 passed in 2.02s
+..................                                                       [100%]
+18 passed in 0.08s
+[17:04:41] ---- stage: source-scan ----
+[17:04:43] semgrep: exit 0
+[17:04:44] gitleaks-tree: exit 0
+[17:04:44] gitleaks-history: exit 0
+[17:04:45] trivy-deps: exit 1
+[17:04:46] trivy-config: exit 0
+[17:04:51] pip-audit-source: exit 1
+[17:04:51] ---- stage: source-gate ----
+
+=== SECURITY GATE (source): BLOCKED ===
+  NOTE     DEGRADED: trivy-deps: scanner failed with exit code 1 (see trivy-deps.log). Used pip-audit (Python packages only). Operating-system package CVEs were NOT checked.
+  BLOCK    pip-audit          UNRATED  PYSEC-2024-60  idna  idna 2.7 fixed in 3.7
+  BLOCK    pip-audit          UNRATED  PYSEC-2024-60  idna  idna 2.7 fixed in 3.7
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-215  idna  idna 2.7 fixed in 3.15
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-215  idna  idna 2.7 fixed in 3.15
+  BLOCK    pip-audit          UNRATED  PYSEC-2018-28  requests  requests 2.19.1 fixed in 2.20.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2018-28  requests  requests 2.19.1 fixed in 2.20.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2023-74  requests  requests 2.19.1 fixed in 2.31.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2023-74  requests  requests 2.19.1 fixed in 2.31.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1873  requests  requests 2.19.1 fixed in 2.32.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1872  requests  requests 2.19.1 fixed in 2.32.4
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-2275  requests  requests 2.19.1 fixed in 2.33.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1873  requests  requests 2.19.1 fixed in 2.32.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1872  requests  requests 2.19.1 fixed in 2.32.4
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-2275  requests  requests 2.19.1 fixed in 2.33.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2019-133  urllib3  urllib3 1.23 fixed in 1.24.2
+  BLOCK    pip-audit          UNRATED  PYSEC-2019-132  urllib3  urllib3 1.23 fixed in 1.24.3
+  BLOCK    pip-audit          UNRATED  PYSEC-2020-148  urllib3  urllib3 1.23 fixed in 1.25.9
+  BLOCK    pip-audit          UNRATED  PYSEC-2019-133  urllib3  urllib3 1.23 fixed in 1.24.2
+  BLOCK    pip-audit          UNRATED  PYSEC-2020-148  urllib3  urllib3 1.23 fixed in 1.25.9
+  BLOCK    pip-audit          UNRATED  PYSEC-2019-132  urllib3  urllib3 1.23 fixed in 1.24.3
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1995  urllib3  urllib3 1.23 fixed in 1.26.19, 2.2.2
+  BLOCK    pip-audit          UNRATED  PYSEC-2023-192  urllib3  urllib3 1.23 fixed in 1.26.17, 2.0.6
+  BLOCK    pip-audit          UNRATED  PYSEC-2023-192  urllib3  urllib3 1.23 fixed in 1.26.17, 2.0.6
+  BLOCK    pip-audit          UNRATED  PYSEC-2023-207  urllib3  urllib3 1.23 fixed in 1.24.2
+  BLOCK    pip-audit          UNRATED  PYSEC-2023-212  urllib3  urllib3 1.23 fixed in 1.26.18, 2.0.7
+  BLOCK    pip-audit          UNRATED  PYSEC-2023-207  urllib3  urllib3 1.23 fixed in 1.24.2
+  BLOCK    pip-audit          UNRATED  PYSEC-2023-212  urllib3  urllib3 1.23 fixed in 1.26.18, 2.0.7
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1999  urllib3  urllib3 1.23 fixed in 2.5.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1994  urllib3  urllib3 1.23 fixed in 2.6.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1996  urllib3  urllib3 1.23 fixed in 2.6.3
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-141  urllib3  urllib3 1.23 fixed in 2.7.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-141  urllib3  urllib3 1.23 fixed in 2.7.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1999  urllib3  urllib3 1.23 fixed in 2.5.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1995  urllib3  urllib3 1.23 fixed in 1.26.19, 2.2.2
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1994  urllib3  urllib3 1.23 fixed in 2.6.0
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-1996  urllib3  urllib3 1.23 fixed in 2.6.3
+  BLOCK    pip-audit          UNRATED  PYSEC-2026-4177  urllib3  urllib3 1.23 fixed in 2.8.0
+  WARN     trivy-config       MEDIUM   KSV-0013  kubernetes/base/20-deployment.yaml  Image tag ":latest" used
+  WARN     trivy-config       MEDIUM   KSV-0048  kubernetes/rbac/rbac.yaml  Manage Kubernetes workloads and pods
+  WARN     trivy-config       MEDIUM   KSV-0049  kubernetes/rbac/rbac.yaml  Manage configmaps
+  WARN     trivy-config       LOW      KSV-0039  kubernetes/security/namespace.yaml  limit range usage
+  totals: {'BLOCK': 37, 'WARN': 4, 'EXCEPTED': 0}
+PASS   test
+PASS   source-scan
+FAIL   source-gate (exit 1)
+commit baaced37f714: PIPELINE FAILED at source-gate; later stages not executed

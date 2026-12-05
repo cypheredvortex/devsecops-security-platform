@@ -7,6 +7,18 @@ need k3s
 CTD=/var/lib/rancher/k3s/agent/etc/containerd
 ARGS=(server --disable=traefik,servicelb,metrics-server --write-kubeconfig-mode=600)
 
+MARK="# managed-by: devsecops-security-platform"
+# Never overwrite or delete K3s configuration that this project did not create.
+guard() {
+  local f
+  for f in /etc/rancher/k3s/config.yaml /etc/rancher/k3s/registries.yaml; do
+    [ ! -f "$f" ] || grep -qF "$MARK" "$f" || die "$f exists and is not managed by this project; move it aside first"
+  done
+  if command -v systemctl >/dev/null && systemctl is-active --quiet k3s 2>/dev/null; then
+    die "a systemd K3s service is already running on this host; not touching it"
+  fi
+}
+
 stop() {
   pkill -f 'k3s server' 2>/dev/null || true
   sleep 5
@@ -26,6 +38,7 @@ wait_ready() {
 registry_config() {
   mkdir -p /etc/rancher/k3s
   cat > /etc/rancher/k3s/registries.yaml <<YAML
+$MARK
 mirrors:
   "localhost:5000":
     endpoint: ["http://127.0.0.1:5000"]
@@ -54,9 +67,11 @@ start() {
 
 case "${1:-}" in
   start-baseline)
+    guard
     rm -f /etc/rancher/k3s/config.yaml
     start ;;
   start-hardened)
+    guard
     mkdir -p /etc/rancher/k3s /var/lib/rancher/k3s/server/logs
     install -m600 "$ROOT/kubernetes/cluster/k3s-hardened.yaml" /etc/rancher/k3s/config.yaml
     install -m600 "$ROOT/kubernetes/cluster/audit-policy.yaml" /var/lib/rancher/k3s/server/audit-policy.yaml

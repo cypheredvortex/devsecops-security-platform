@@ -1,0 +1,35 @@
+[17:04:16] ---- stage: test ----
+................                                                         [100%]
+16 passed in 2.32s
+..................                                                       [100%]
+18 passed in 0.06s
+[17:04:23] ---- stage: source-scan ----
+[17:04:25] semgrep: exit 0
+[17:04:26] gitleaks-tree: exit 0
+[17:04:26] gitleaks-history: exit 0
+[17:04:26] trivy-deps: exit 1
+[17:04:27] trivy-config: exit 0
+[17:04:32] pip-audit-source: exit 0
+[17:04:32] ---- stage: source-gate ----
+
+=== SECURITY GATE (source): BLOCKED ===
+  NOTE     DEGRADED: trivy-deps: scanner failed with exit code 1 (see trivy-deps.log). Used pip-audit (Python packages only). Operating-system package CVEs were NOT checked.
+  BLOCK    semgrep            ERROR    hardcoded-credential  app/src/legacy_demo.py  line 9: Hardcoded credential.
+  BLOCK    semgrep            ERROR    sql-injection-string-built-query  app/src/legacy_demo.py  line 13: SQL built from strings. Use parameterised queries.
+  BLOCK    semgrep            ERROR    command-injection-shell-true  app/src/legacy_demo.py  line 17: Shell execution with a dynamic command.
+  BLOCK    semgrep            ERROR    command-injection-shell-true  app/src/legacy_demo.py  line 18: Shell execution with a dynamic command.
+  BLOCK    semgrep            ERROR    dynamic-code-execution  app/src/legacy_demo.py  line 22: eval/exec on dynamic input.
+  BLOCK    semgrep            ERROR    unsafe-deserialization  app/src/legacy_demo.py  line 26: Unsafe deserialisation (pickle / yaml.load without SafeLoader).
+  BLOCK    semgrep            ERROR    unsafe-deserialization  app/src/legacy_demo.py  line 26: Unsafe deserialisation (pickle / yaml.load without SafeLoader).
+  BLOCK    semgrep            ERROR    weak-password-hash  app/src/legacy_demo.py  line 30: MD5/SHA1 are unsuitable for passwords or integrity.
+  WARN     semgrep            WARNING  bind-all-interfaces  app/src/legacy_demo.py  line 34: Service bound to all interfaces; confirm this is intended.
+  BLOCK    semgrep            ERROR    flask-debug-enabled  app/src/legacy_demo.py  line 34: Flask debug mode allows remote code execution.
+  WARN     trivy-config       MEDIUM   KSV-0013  kubernetes/base/20-deployment.yaml  Image tag ":latest" used
+  WARN     trivy-config       MEDIUM   KSV-0048  kubernetes/rbac/rbac.yaml  Manage Kubernetes workloads and pods
+  WARN     trivy-config       MEDIUM   KSV-0049  kubernetes/rbac/rbac.yaml  Manage configmaps
+  WARN     trivy-config       LOW      KSV-0039  kubernetes/security/namespace.yaml  limit range usage
+  totals: {'BLOCK': 9, 'WARN': 5, 'EXCEPTED': 0}
+PASS   test
+PASS   source-scan
+FAIL   source-gate (exit 1)
+commit 4ce7467212a5: PIPELINE FAILED at source-gate; later stages not executed

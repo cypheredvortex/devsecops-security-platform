@@ -1,0 +1,11 @@
+2026-12-05T17:02:14Z	INFO	Loaded	file_path="/tmp/tmp.v2fsP9sfNn/src/security/trivy/trivy.yaml"
+2026-12-05T17:02:14Z	INFO	[image] Container image config scanners	scanners=[misconfig secret]
+2026-12-05T17:02:14Z	INFO	[misconfig] Misconfiguration scanning is enabled
+2026-12-05T17:02:14Z	INFO	[checks-client] No downloadable checks were loaded as --skip-check-update is enabled, loading from existing cache...
+2026-12-05T17:02:14Z	ERROR	[misconfig] Falling back to embedded checks	err="failed to check cache: cache does not exist at \"/root/.cache/trivy/policy/content\""
+2026-12-05T17:02:15Z	INFO	[secret] Secret scanning is enabled
+2026-12-05T17:02:15Z	INFO	[secret] If your scanning is slow, please try '--scanners misconfig' to disable secret scanning
+2026-12-05T17:02:15Z	INFO	[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection
+2026-12-05T17:02:15Z	INFO	Detected OS	family="ubuntu" version="24.04"
+2026-12-05T17:02:15Z	INFO	Number of language-specific files	num=1
+2026-12-05T17:02:15Z	INFO	Detected config files	num=1
