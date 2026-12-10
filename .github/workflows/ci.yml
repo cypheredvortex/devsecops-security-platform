@@ -52,18 +52,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL --retry 3 -o /tmp/gitleaks.tgz \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSL --retry 3 -o /tmp/gitleaks.sums \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
-          (cd /tmp && grep -E "  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz$" gitleaks.sums | sha256sum -c -)
-          tar -xzf /tmp/gitleaks.tgz -C "$HOME/.local/bin" gitleaks
-          curl -fsSL --retry 3 -o /tmp/trivy.tgz \
-            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          curl -fsSL --retry 3 -o /tmp/trivy.sums \
-            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt"
-          (cd /tmp && grep -E "  trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz$" trivy.sums | sha256sum -c -)
-          tar -xzf /tmp/trivy.tgz -C "$HOME/.local/bin" trivy
+          # Files keep the name used in the publisher's checksum list, so sha256sum -c can check them.
+          cd /tmp
+          GL="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          TR="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL --retry 3 -O "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${GL}"
+          curl -fsSL --retry 3 -o gitleaks.sums "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep -F "  ${GL}" gitleaks.sums | sha256sum -c -
+          tar -xzf "$GL" -C "$HOME/.local/bin" gitleaks
+          curl -fsSL --retry 3 -O "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${TR}"
+          curl -fsSL --retry 3 -o trivy.sums "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep -F "  ${TR}" trivy.sums | sha256sum -c -
+          tar -xzf "$TR" -C "$HOME/.local/bin" trivy
           python3 -m pip install --quiet semgrep==1.188.0 pip-audit==2.10.1
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           gitleaks version
@@ -93,12 +93,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL --retry 3 -o /tmp/trivy.tgz \
-            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          curl -fsSL --retry 3 -o /tmp/trivy.sums \
-            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt"
-          (cd /tmp && grep -E "  trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz$" trivy.sums | sha256sum -c -)
-          tar -xzf /tmp/trivy.tgz -C "$HOME/.local/bin" trivy
+          cd /tmp
+          TR="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL --retry 3 -O "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${TR}"
+          curl -fsSL --retry 3 -o trivy.sums "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep -F "  ${TR}" trivy.sums | sha256sum -c -
+          tar -xzf "$TR" -C "$HOME/.local/bin" trivy
           python3 -m pip install --quiet pip-audit==2.10.1
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build image (only if gate 1 passed)
