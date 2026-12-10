@@ -1,0 +1,101 @@
+# Livraison : guide de lecture pour le mentor
+
+Ce document répond aux deux exigences de la **Catégorie 1 : Sécurité des conteneurs et DevSecOps** et dit où se
+trouve chaque preuve. Les rapports de `reports/` sont les résultats réels des exécutions décrites dans
+[TESTING.md](TESTING.md) ; le bilan complet, avec les écarts et les limites, est dans
+[PROJECT_REPORT.md](PROJECT_REPORT.md).
+
+## 1. Exigence 1 : pipeline CI/CD sécurisé local qui bloque
+
+> « Créer une chaîne de déploiement qui bloque automatiquement le code si une faille est détectée, si des secrets
+> sont poussés en clair, ou si une image Docker contient des vulnérabilités connues. »
+
+| Ce qui doit bloquer | Outil | Preuve |
+|---|---|---|
+| Failles dans le code (injection SQL, shell, `eval`, hachage faible…) | Semgrep, règles locales `security/semgrep/rules.yaml` | `reports/source-scanning/scanner-controls/semgrep.*` (10 résultats), `reports/source-scanning/rejected-commits/sast.log` |
+| Secrets en clair (clés, mots de passe), y compris dans l'historique Git | Gitleaks (arbre de travail **et** historique complet) | `reports/source-scanning/rejected-commits/secret.log`, `gitleaks-history.*` |
+| Dépendances vulnérables | Trivy (`vuln`) et pip-audit en mode dégradé | `reports/source-scanning/pip-audit-*`, `scanner-controls/pip-audit.*` |
+| Image Docker vulnérable ou mal configurée | Trivy image + audit des paquets Python de l'image | `reports/image-scanning/trivy-image-*`, `rejected-image/gate.log` |
+| Erreur d'un scanner (rapport absent, vide, illisible) | `scripts/gate.py`, échec fermé | `security/tests/test_gate.py` (18 tests) |
+
+Le blocage est décidé **par une seule porte**, `scripts/gate.py`, qui rend `PASS`, `BLOCKED` ou `ERROR`. Une erreur
+de scanner est traitée comme un blocage, jamais comme un succès. La politique est dans
+`security/policies/policy.json` et expliquée dans [SECURITY_POLICY.md](SECURITY_POLICY.md).
+
+Ordre de la chaîne, identique en local, sur GitLab et sur GitHub Actions : tests → analyse des sources → porte 1 →
+construction → analyse de l'image → porte 2 → registre par empreinte (`@sha256:`) → déploiement.
+
+Démonstrations attendues :
+
+    scripts/demo-reject.sh /srv/lab/ci.git            # secret, code vulnérable, dépendance vulnérable : bloqués
+    scripts/demo-reject-image.sh                      # image non conforme : bloquée, rien n'est publié
+
+Un vrai défaut a été trouvé par la porte 1 : le compte de déploiement pouvait gérer les Services. Le droit a été
+retiré (`reports/source-scanning/real-finding-KSV-0056-blocked.log`).
+
+## 2. Exigence 2 : durcissement et audit d'un cluster Kubernetes local
+
+> « Déployer un mini-cluster Kubernetes, l'auditer face aux recommandations du CIS Benchmark, et implémenter des
+> règles de détection de comportement suspect en temps réel. »
+
+| Élément demandé | Réalisation | Preuve |
+|---|---|---|
+| Mini-cluster Kubernetes | K3s v1.34.9 sur un hôte unique, espace `devsecops` | `reports/kubernetes/tests.log` (20/20) |
+| Audit CIS Benchmark | kube-bench 0.17.0, profil `k3s-cis-1.11`, avant/après | `reports/cis-audit/before.*`, `after.*`, `comparison.md` |
+| Amélioration mesurée | 64/3/51 → 77/1/40 (réussis/échecs/avertissements) | `reports/cis-audit/comparison.md` |
+| Durcissement | RBAC minimal, Pod Security `restricted`, NetworkPolicy « tout refuser », chiffrement des secrets, journal d'audit, admission par empreinte, conteneur non root et lecture seule | `kubernetes/`, [KUBERNETES_HARDENING.md](KUBERNETES_HARDENING.md) |
+| Détection en temps réel | 7 règles Falco, sonde eBPF | `falco/rules/app_rules.yaml`, `reports/runtime-detection/` |
+
+Chaque contrôle est prouvé par une tentative qui doit **échouer** : image étrangère refusée, tag mutable refusé,
+conteneur privilégié refusé, jeton de service absent, client non autorisé bloqué par la NetworkPolicy.
+
+Chaque règle Falco est prouvée par un déclenchement réel, puis par un contrôle négatif : 30 requêtes normales, les
+sondes du kubelet et 15 s d'inactivité ne produisent **aucune** alerte.
+
+## 3. Vérifier en quelques minutes
+
+Sans Docker, sans cluster, sans réseau : les deux suites de tests.
+
+    python3 -m pytest app/tests security/tests -q        # 34 tests : 16 application + 18 porte
+
+Lire ensuite, dans cet ordre :
+
+1. `reports/pipeline/summary.txt` : verdict de chaque étape du dernier pipeline complet.
+2. `reports/cis-audit/comparison.md` : ce que le durcissement a corrigé, et ce qui reste.
+3. `reports/runtime-detection/tests.log` : 7 règles sur 7 déclenchées.
+4. `reports/source-scanning/rejected-commits/` et `reports/image-scanning/rejected-image/` : les blocages.
+
+Pour refaire tourner la chaîne complète, suivre la section « Install » et « Run » du [README](../README.md).
+Environ 15 Go de disque et 4 Go de mémoire libres sont nécessaires.
+
+## 4. Où la chaîne tourne
+
+| Fichier | Exécuté ? | Rôle |
+|---|---|---|
+| `scripts/pipeline.sh` | Oui | Pipeline complet sur l'hôte (étapes décrites ci-dessus) |
+| `scripts/setup-local-ci.sh` | Oui | Crochet `git push` vers un dépôt nu local : même scripts, même résultat |
+| `.gitlab-ci.yml` | **Non** | Même chaîne, pour un runner GitLab auto-hébergé. GitLab.com n'était pas accessible |
+| `.github/workflows/ci.yml` | **Non** | Même chaîne pour GitHub Actions : tests, porte 1, construction, porte 2. Publier et déployer exigent le registre et le cluster locaux |
+
+## 5. Limites à connaître
+
+Ces limites sont assumées et documentées ; elles ne sont pas cachées.
+
+- **Analyse CVE du système d'exploitation de l'image : non vérifiée.** La base de vulnérabilités de Trivy était
+  inaccessible sur la machine de validation. Le mode `ALLOW_DEGRADED=1` est explicitement signalé « DEGRADED » et
+  ne couvre que les paquets Python. Il n'est pas activé dans les fichiers CI.
+- **GitLab CI et GitHub Actions n'ont jamais été exécutés ici** : aucun n'était joignable. Les scripts qu'ils
+  appellent, eux, ont été exécutés.
+- **Kind n'a pas été utilisé** : l'image de Kind exige un registre. K3s a un paquet d'images hors ligne.
+- **Pas de signature d'images** : l'admission vérifie l'origine de l'image, pas qu'elle a passé la porte. Le
+  registre local n'a pas d'authentification. Correctif prévu : cosign, vérifié à l'admission.
+- **La politique est lue dans le commit testé** : un contributeur peut l'affaiblir. Correctif : branche protégée
+  avec revue obligatoire, ou politique dans un projet séparé.
+- **Aucune revendication de conformité CIS** : profil antérieur à Kubernetes 1.34, nœud unique, etcd absent.
+- Application : SQLite éphémère, une réplique, pas de TLS. C'est une cible de démonstration, pas un service public.
+
+## 6. Reproductibilité
+
+Versions épinglées et vérifiées par empreinte dans `scripts/install-tools.sh` : Semgrep 1.188.0, Gitleaks 8.24.3,
+Trivy 0.77.0, pip-audit 2.10.1, registre distribution 3.0.0, K3s v1.34.9, kube-bench 0.17.0, Falco 0.45.2.
+Dépendances applicatives verrouillées par hachage dans `app/requirements.txt`.

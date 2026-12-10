@@ -1,0 +1,113 @@
+# GitHub Actions version of the pipeline. It runs the same scripts as the local pipeline and
+# .gitlab-ci.yml, so the result is the same on GitHub, on GitLab or on the host.
+#
+# Publish and deploy are not here: they need the local registry, the K3s cluster and the deployer
+# kubeconfig (see README.md and docs/LIVRAISON.md).
+#
+# A red image-gate is a real result: the strict policy blocks fixable HIGH/CRITICAL CVEs in the base
+# image. Update the base image, or record a dated exception in security/policies/exceptions.json.
+name: DevSecOps pipeline
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: "8.24.3"
+  TRIVY_VERSION: "0.77.0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unit-tests:
+    name: Unit tests (application and gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Run unit tests
+        run: scripts/stage-test.sh
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: unit-tests, path: .run/, if-no-files-found: warn }
+
+  source-security:
+    name: Source security, gate 1
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }        # gitleaks scans the full history
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install pinned scanners
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 3 -o /tmp/gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 -o /tmp/gitleaks.sums \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          (cd /tmp && grep -E "  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz$" gitleaks.sums | sha256sum -c -)
+          tar -xzf /tmp/gitleaks.tgz -C "$HOME/.local/bin" gitleaks
+          curl -fsSL --retry 3 -o /tmp/trivy.tgz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL --retry 3 -o /tmp/trivy.sums \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt"
+          (cd /tmp && grep -E "  trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz$" trivy.sums | sha256sum -c -)
+          tar -xzf /tmp/trivy.tgz -C "$HOME/.local/bin" trivy
+          python3 -m pip install --quiet semgrep==1.188.0 pip-audit==2.10.1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          gitleaks version
+          trivy --version
+      - name: Run source scanners
+        run: scripts/stage-source-scan.sh
+      - name: Gate 1 (source)
+        run: python3 scripts/gate.py source .run/source-scanning
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: source-security, path: .run/, if-no-files-found: warn }
+
+  image-security:
+    name: Image build and security, gate 2
+    runs-on: ubuntu-latest
+    needs: source-security
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Download gate 1 reports
+        uses: actions/download-artifact@v4
+        with: { name: source-security, path: .run/ }
+      - name: Install pinned scanners
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 3 -o /tmp/trivy.tgz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL --retry 3 -o /tmp/trivy.sums \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt"
+          (cd /tmp && grep -E "  trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz$" trivy.sums | sha256sum -c -)
+          tar -xzf /tmp/trivy.tgz -C "$HOME/.local/bin" trivy
+          python3 -m pip install --quiet pip-audit==2.10.1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build image (only if gate 1 passed)
+        run: scripts/stage-build.sh
+      - name: Run image scanners
+        run: scripts/stage-image-scan.sh
+      - name: Gate 2 (image)
+        run: python3 scripts/gate.py image .run/image-scanning
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: image-security, path: .run/, if-no-files-found: warn }

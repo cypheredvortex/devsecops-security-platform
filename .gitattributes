@@ -1,0 +1,12 @@
+# The pipeline runs on Linux. Keep LF endings everywhere, also on Windows checkouts.
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.py    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+*.toml  text eol=lf
+*.patch text eol=lf
+*.txt   text eol=lf

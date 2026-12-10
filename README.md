@@ -5,6 +5,8 @@ registry, a hardened single-node Kubernetes cluster and Falco runtime detection.
 
 **Read [acceptance status](#acceptance-status) first.** It separates what was run from what was not.
 
+Guide de livraison en français, avec la correspondance exigence → preuve : **[docs/LIVRAISON.md](docs/LIVRAISON.md)**.
+
 ## Where it was verified
 A cloud Linux VM (Ubuntu 24.04, kernel 6.18, 2 CPU, 8 GB), **not** Windows/WSL. Public container registries,
 GitLab.com and `download.falco.org` were blocked there, which led to these deviations:
@@ -26,6 +28,7 @@ distribution registry 3.0.0, K3s v1.34.9, kube-bench 0.17.0, Falco 0.45.2.
     docker/         Dockerfile, base       security/    scanner rules, policy, exceptions, fixtures
     kubernetes/     manifests, hardening   falco/       rules, config, source-build notes
     docs/           documentation          reports/     evidence from the verification runs
+    .github/        GitHub Actions CI       .gitlab-ci.yml  same chain for a GitLab runner
 
 ## Install (Ubuntu 24.04 x86_64, root)
 Prerequisites: Docker Engine, about 15 GB free disk, 4 GB free RAM.
@@ -79,6 +82,15 @@ New results go to `.run/` (ignored by git).
 ## Stop
     scripts/falco.sh stop; scripts/cluster.sh destroy; scripts/registry.sh stop
 
+## GitHub Actions (not yet verified)
+`.github/workflows/ci.yml` runs the same scripts: unit tests, source scan and gate 1, then build, image scan and
+gate 2. It needs no runner setup and no secrets. Publishing and deploying are not in the workflow because they
+need the local registry, the K3s cluster and the deployer kubeconfig. The scanners are pinned to the versions in
+`scripts/install-tools.sh` and their release checksums are verified before use.
+
+A red `gate 2` job is a real result: the policy blocks fixable HIGH and CRITICAL CVEs in the base image. Update the
+base image, or record a dated exception in `security/policies/exceptions.json`.
+
 ## GitLab (not yet verified)
 Push to a GitLab project, register a shell runner tagged `devsecops-local` on this host, add the protected File
 variable `DEPLOY_KUBECONFIG`, protect the default branch, and **do not run pipelines from forks**: a shell runner
@@ -105,3 +117,4 @@ variable; issue it with `TTL=24h` and rotate, or generate it on the runner.
 | A15 | End to end | **PARTIAL** | Commit to running pod works locally; CVE stage degraded, GitLab not run |
 | A16 | Documentation | PASS | `docs/` |
 | A17 | Limitations documented | PASS | `docs/PROJECT_REPORT.md`, `docs/KUBERNETES_HARDENING.md` |
+| A18 | GitHub Actions workflow | **NOT RUN** | `.github/workflows/ci.yml` written, never executed: no GitHub access on the test machine |
