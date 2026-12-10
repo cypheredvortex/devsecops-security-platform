@@ -117,6 +117,10 @@ jobs:
         run: scripts/stage-image-scan.sh
       - name: Gate 2 (image)
         run: python3 scripts/gate.py image .run/image-scanning
+      - name: Show the gate 2 result
+        if: always()
+        run: |
+          { echo '### Gate 2 verdict'; echo '```json'; head -c 8000 .run/image-scanning/gate-image.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
