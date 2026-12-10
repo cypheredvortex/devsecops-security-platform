@@ -37,7 +37,11 @@ jobs:
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
-        with: { name: unit-tests, path: .run/, if-no-files-found: warn }
+        with:
+          name: unit-tests
+          path: .run
+          include-hidden-files: true   # .run starts with a dot
+          if-no-files-found: error
 
   source-security:
     name: Source security, gate 1
@@ -75,7 +79,11 @@ jobs:
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
-        with: { name: source-security, path: .run/, if-no-files-found: warn }
+        with:
+          name: source-security
+          path: .run
+          include-hidden-files: true
+          if-no-files-found: error
 
   image-security:
     name: Image build and security, gate 2
@@ -88,7 +96,9 @@ jobs:
         with: { python-version: "3.12" }
       - name: Download gate 1 reports
         uses: actions/download-artifact@v4
-        with: { name: source-security, path: .run/ }
+        with:
+          name: source-security
+          path: .run
       - name: Install pinned scanners
         run: |
           set -euo pipefail
@@ -110,4 +120,8 @@ jobs:
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
-        with: { name: image-security, path: .run/, if-no-files-found: warn }
+        with:
+          name: image-security
+          path: .run
+          include-hidden-files: true
+          if-no-files-found: error
