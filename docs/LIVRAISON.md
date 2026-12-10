@@ -61,9 +61,12 @@ Sans Docker, sans cluster, sans réseau : les deux suites de tests.
 Lire ensuite, dans cet ordre :
 
 1. `reports/pipeline/summary.txt` : verdict de chaque étape du dernier pipeline complet.
-2. `reports/cis-audit/comparison.md` : ce que le durcissement a corrigé, et ce qui reste.
-3. `reports/runtime-detection/tests.log` : 7 règles sur 7 déclenchées.
-4. `reports/source-scanning/rejected-commits/` et `reports/image-scanning/rejected-image/` : les blocages.
+2. `reports/image-scanning/base-image-block-github.md` : la porte 2 qui bloque une vraie image, le 2026-12-10.
+3. `reports/cis-audit/comparison.md` : ce que le durcissement a corrigé, et ce qui reste.
+4. `reports/runtime-detection/tests.log` : 7 règles sur 7 déclenchées.
+5. `reports/source-scanning/rejected-commits/` et `reports/image-scanning/rejected-image/` : les blocages.
+
+Les résultats GitHub sont visibles sur le dépôt : `cypheredvortex/devsecops-security-platform`, onglet **Actions**.
 
 Pour refaire tourner la chaîne complète, suivre la section « Install » et « Run » du [README](../README.md).
 Environ 15 Go de disque et 4 Go de mémoire libres sont nécessaires.
@@ -75,17 +78,20 @@ Environ 15 Go de disque et 4 Go de mémoire libres sont nécessaires.
 | `scripts/pipeline.sh` | Oui | Pipeline complet sur l'hôte (étapes décrites ci-dessus) |
 | `scripts/setup-local-ci.sh` | Oui | Crochet `git push` vers un dépôt nu local : même scripts, même résultat |
 | `.gitlab-ci.yml` | **Non** | Même chaîne, pour un runner GitLab auto-hébergé. GitLab.com n'était pas accessible |
-| `.github/workflows/ci.yml` | **Non** | Même chaîne pour GitHub Actions : tests, porte 1, construction, porte 2. Publier et déployer exigent le registre et le cluster locaux |
+| `.github/workflows/ci.yml` | **Oui**, le 2026-12-10 | Même chaîne pour GitHub Actions : tests, porte 1, construction, porte 2. Résultat : tests 34/34 réussis, porte 1 `PASS`, porte 2 `BLOCKED` sur 9 CVE HIGH corrigeables de l'image de base `python:3.12-slim` (glibc, OpenSSL, zstd). Publier et déployer exigent le registre et le cluster locaux |
 
 ## 5. Limites à connaître
 
 Ces limites sont assumées et documentées ; elles ne sont pas cachées.
 
-- **Analyse CVE du système d'exploitation de l'image : non vérifiée.** La base de vulnérabilités de Trivy était
-  inaccessible sur la machine de validation. Le mode `ALLOW_DEGRADED=1` est explicitement signalé « DEGRADED » et
+- **Analyse CVE du système d'exploitation de l'image : non vérifiée sur la machine de validation.** La base de
+  vulnérabilités de Trivy y était inaccessible. Le mode `ALLOW_DEGRADED=1` est explicitement signalé « DEGRADED » et
   ne couvre que les paquets Python. Il n'est pas activé dans les fichiers CI.
-- **GitLab CI et GitHub Actions n'ont jamais été exécutés ici** : aucun n'était joignable. Les scripts qu'ils
-  appellent, eux, ont été exécutés.
+  Le 2026-12-10, GitHub Actions a pu télécharger cette base : Trivy a trouvé 9 CVE HIGH corrigeables dans
+  `python:3.12-slim`, et la porte 2 les a bloquées. Preuve : `reports/image-scanning/base-image-block-github.md`.
+  L'image de base doit être mise à jour avant toute publication ; la règle ne doit pas être affaiblie.
+- **GitLab CI n'a jamais été exécuté** : GitLab.com était inaccessible. GitHub Actions, lui, a exécuté la même
+  chaîne le 2026-12-10 (voir le tableau ci-dessus). Les scripts sont identiques dans les trois cas.
 - **Kind n'a pas été utilisé** : l'image de Kind exige un registre. K3s a un paquet d'images hors ligne.
 - **Pas de signature d'images** : l'admission vérifie l'origine de l'image, pas qu'elle a passé la porte. Le
   registre local n'a pas d'authentification. Correctif prévu : cosign, vérifié à l'admission.

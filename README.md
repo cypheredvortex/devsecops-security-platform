@@ -82,14 +82,23 @@ New results go to `.run/` (ignored by git).
 ## Stop
     scripts/falco.sh stop; scripts/cluster.sh destroy; scripts/registry.sh stop
 
-## GitHub Actions (not yet verified)
+## GitHub Actions (verified 2026-12-10)
 `.github/workflows/ci.yml` runs the same scripts: unit tests, source scan and gate 1, then build, image scan and
 gate 2. It needs no runner setup and no secrets. Publishing and deploying are not in the workflow because they
 need the local registry, the K3s cluster and the deployer kubeconfig. The scanners are pinned to the versions in
 `scripts/install-tools.sh` and their release checksums are verified before use.
 
-A red `gate 2` job is a real result: the policy blocks fixable HIGH and CRITICAL CVEs in the base image. Update the
-base image, or record a dated exception in `security/policies/exceptions.json`.
+First real results (run 48572676277, commit `4c76b27`):
+
+| Job | Result |
+|---|---|
+| Unit tests (application and gate) | PASS, 34 tests |
+| Source security, gate 1 (Semgrep, Gitleaks, Trivy, pip-audit) | PASS |
+| Image build and security, gate 2 | **BLOCKED**: 9 fixable HIGH CVEs in `python:3.12-slim` (glibc, OpenSSL, zstd) |
+
+Gate 2 did its job: the base image is not clean, so nothing is published. Proof and fix options:
+`reports/image-scanning/base-image-block-github.md`. Update the base image, or add a dated exception; do not
+weaken the rule.
 
 ## GitLab (not yet verified)
 Push to a GitLab project, register a shell runner tagged `devsecops-local` on this host, add the protected File
@@ -117,4 +126,4 @@ variable; issue it with `TTL=24h` and rotate, or generate it on the runner.
 | A15 | End to end | **PARTIAL** | Commit to running pod works locally; CVE stage degraded, GitLab not run |
 | A16 | Documentation | PASS | `docs/` |
 | A17 | Limitations documented | PASS | `docs/PROJECT_REPORT.md`, `docs/KUBERNETES_HARDENING.md` |
-| A18 | GitHub Actions workflow | **NOT RUN** | `.github/workflows/ci.yml` written, never executed: no GitHub access on the test machine |
+| A18 | GitHub Actions workflow | **PASS for tests and gate 1** | Run 48572676277: 34 tests pass, gate 1 passes, gate 2 blocks 9 fixable HIGH CVEs in the base image (`reports/image-scanning/base-image-block-github.md`) |
