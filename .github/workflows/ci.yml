@@ -116,7 +116,15 @@ jobs:
       - name: Run image scanners
         run: scripts/stage-image-scan.sh
       - name: Gate 2 (image)
-        run: python3 scripts/gate.py image .run/image-scanning
+        run: |
+          set +e
+          python3 scripts/gate.py image .run/image-scanning | tee /tmp/gate2.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            detail=$(python3 -c "import json; d=json.load(open('.run/image-scanning/gate-image.json')); f=[x for x in d['findings'] if x['action']=='BLOCK'][:5]; print(d['verdict'], '| errors:', d['errors'], '| blocked:', [(x['rule'], x['severity'], x['path']) for x in f])")
+            echo "::error title=Gate 2 stopped the release::${detail}"
+          fi
+          exit "$rc"
       - name: Show the gate 2 result
         if: always()
         run: |
