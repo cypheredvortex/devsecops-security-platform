@@ -80,6 +80,10 @@ Optional settings for `ci.env` when Docker Hub is unreachable:
     export BASE_IMAGE=devsecops-base:noble       # build it first: docker/base/build-base.sh (needs mmdebstrap)
     export WHEELS_DIR=/srv/lab/wheels            # scripts/fetch-wheels.sh, then copy docker/wheels/*.whl there
 
+On WSL with Docker Desktop and a registry running inside the Ubuntu distro, install `skopeo` and set
+`REGISTRY_TRANSPORT=skopeo` so the publish stage can reach the WSL loopback registry. This transport requires an OCI
+export from Docker and verifies that the registry receives the scanned manifest digest.
+
 The base image still needs access to its distribution's package repositories. `ALLOW_DEGRADED=1` allows diagnostic
 scans during a Trivy outage. The publish stage requires both gates to pass with full coverage. Gate 2 blocks known image
 CVEs at every severity, including findings without a fix. See the [security policy](docs/SECURITY_POLICY.md).

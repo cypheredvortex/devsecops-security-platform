@@ -10,7 +10,7 @@ Machine-readable form: `security/policies/policy.json`. Enforced by `scripts/gat
 | Dependency CVEs (Trivy) | every reported vulnerability, including unfixed findings | - |
 | Image CVEs (Trivy) | every reported vulnerability, including unfixed findings | - |
 | Misconfiguration (Trivy) | CRITICAL, HIGH | MEDIUM, LOW |
-| pip-audit (degraded mode only) | every known vulnerability (no severity is published) | - |
+| pip-audit (sources and image) | every reported Python vulnerability | - |
 
 Trivy must report an OS package inventory and identify the same image as the build in both image reports.
 
@@ -37,7 +37,7 @@ Add to `security/policies/exceptions.json`; every field is required:
       "reason": "why it is not exploitable here", "approved_by": "name", "expires": "YYYY-MM-DD"}]
 
 Maximum validity 90 days; expired or longer entries are ignored. Review through a merge request by someone other
-than the author. No exception is currently active. Scanner errors cannot be excepted.
+than the author. No exception is currently active. Scanner errors and plaintext secret findings always block.
 
 ## Deployment blocking conditions
 Any failed unit test, gate verdict other than PASS, degraded scan coverage, missing approval marker, tag/ID mismatch, missing digest,

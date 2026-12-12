@@ -12,6 +12,7 @@ import gate  # noqa: E402
 POLICY = json.loads((ROOT / "security/policies/policy.json").read_text())
 EMPTY_TRIVY = {"SchemaVersion": 2, "Results": []}
 SOURCE_PACKAGES = {"Class": "lang-pkgs", "Type": "pip", "Packages": [{"Name": "p"}]}
+EMPTY_PIP_AUDIT = {"dependencies": [{"name": "p", "version": "1", "vulns": []}]}
 
 
 def write(d, name, data, code=0):
@@ -26,6 +27,7 @@ def clean(tmp_path):
     write(tmp_path, "gitleaks-history", [])
     write(tmp_path, "trivy-deps", {**EMPTY_TRIVY, "Results": [SOURCE_PACKAGES]})
     write(tmp_path, "trivy-config", EMPTY_TRIVY)
+    write(tmp_path, "pip-audit-source", EMPTY_PIP_AUDIT)
     (tmp_path / "exc.json").write_text("[]")
     return tmp_path
 
@@ -83,9 +85,11 @@ def test_degraded_mode_is_opt_in_and_still_blocks(clean):
 
 @pytest.mark.parametrize("days,verdict", [(30, "PASS"), (-1, "BLOCKED"), (400, "BLOCKED")])
 def test_exception_validity(clean, days, verdict):
-    leak(clean)
+    write(clean, "semgrep", {"errors": [], "paths": {"scanned": ["x.py"]}, "results": [
+        {"check_id": "risk", "path": "x.py", "start": {"line": 1},
+         "extra": {"severity": "WARNING", "message": "Risk detected"}}]})
     (clean / "exc.json").write_text(json.dumps([{
-        "id": "E1", "tool": "gitleaks", "rule": "aws", "path": "x.py", "reason": "test", "approved_by": "lead",
+        "id": "E1", "tool": "semgrep", "rule": "risk", "path": "x.py", "reason": "test", "approved_by": "lead",
         "expires": str(dt.date.today() + dt.timedelta(days=days))}]))
     assert run(clean)["verdict"] == verdict
 
@@ -93,6 +97,23 @@ def test_exception_validity(clean, days, verdict):
 def test_incomplete_exception_is_an_error(clean):
     (clean / "exc.json").write_text(json.dumps([{"id": "E1", "tool": "gitleaks"}]))
     assert run(clean)["verdict"] == "ERROR"
+
+
+def test_plaintext_secret_cannot_be_excepted(clean):
+    leak(clean)
+    (clean / "exc.json").write_text(json.dumps([{
+        "id": "E1", "tool": "gitleaks", "rule": "aws", "path": "x.py", "reason": "test",
+        "approved_by": "lead", "expires": str(dt.date.today()),
+    }]))
+    assert run(clean)["verdict"] == "BLOCKED"
+
+
+def test_pip_audit_finding_blocks_with_a_clean_trivy_scan(clean):
+    write(clean, "pip-audit-source", {"dependencies": [{"name": "p", "version": "1", "vulns": [
+        {"id": "CVE-0000-0000", "fix_versions": []}]}]}, 1)
+    verdict = run(clean)
+    assert verdict["verdict"] == "BLOCKED"
+    assert verdict["degraded"] is False
 
 
 @pytest.fixture()
@@ -106,6 +127,7 @@ def image_reports(tmp_path):
     (reports / "exc.json").write_text("[]")
     data = {"SchemaVersion": 2, "ArtifactType": "container_image", "Metadata": {"ImageID": image_id}}
     write(reports, "trivy-image-config", data)
+    write(reports, "pip-audit-image", EMPTY_PIP_AUDIT)
     return reports, data
 
 

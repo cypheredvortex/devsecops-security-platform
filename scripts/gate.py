@@ -128,7 +128,7 @@ def pip_audit(directory, name):
 
 def dependency_scan(directory, trivy_name, audit_name, rules, policy, degraded, notes,
                     block_unfixed=True, image_id=None):
-    """Trivy is authoritative. pip-audit replaces it only when degraded mode is explicitly requested."""
+    """Check findings from both tools. An explicit degraded run can proceed without Trivy."""
     try:
         data = load_report(directory, trivy_name)
         if image_id is not None:
@@ -141,7 +141,7 @@ def dependency_scan(directory, trivy_name, audit_name, rules, policy, degraded, 
             raise
         notes.append(f"DEGRADED: {exc}. Used pip-audit (Python packages only). "
                      "Operating-system package CVEs were NOT checked.")
-        yield from pip_audit(directory, audit_name)
+    yield from pip_audit(directory, audit_name)
 
 
 def load_exceptions(path, policy, notes):
@@ -199,7 +199,8 @@ def evaluate(stage, directory, policy, exceptions_file, degraded):
         exceptions = []
     for f in findings:
         for e in exceptions:
-            if (f["action"] == "BLOCK" and e["tool"] == f["tool"] and e["rule"] == f["rule"]
+            if (f["action"] == "BLOCK" and f["severity"] != "SECRET"
+                    and e["tool"] == f["tool"] and e["rule"] == f["rule"]
                     and fnmatch.fnmatch(f["path"], e["path"])):
                 f["action"] = "EXCEPTED"
                 f["exception"] = e["id"]
