@@ -4,12 +4,15 @@ set -uo pipefail
 . "$(dirname "$0")/lib/common.sh"
 export KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
 K=("$KUBECTL" -n "$APP_NS")
+need jq
 FAILED=0
 ok() { log "PASS $1"; }; ko() { log "FAIL $1"; FAILED=1; }
 expect() { [ "$2" = "$3" ] && ok "$1 [$3]" || ko "$1 [expected $2, got $3]"; }
 
 IMAGE="$("${K[@]}" get deploy devsecops-app -o jsonpath='{.spec.template.spec.containers[0].image}')" || exit 1
-POD="$("${K[@]}" get pod -l app=devsecops-app --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')"
+POD=$("${K[@]}" get pod -l app=devsecops-app --field-selector=status.phase=Running -o json |
+  jq -er --arg image "$IMAGE" 'first(.items[] | select(.metadata.deletionTimestamp == null and .spec.containers[0].image == $image)).metadata.name') ||
+  die "no running pod for the current deployment image"
 "${K[@]}" wait --for=condition=Ready "pod/$POD" --timeout=60s >/dev/null && ok "pod ready" || ko "pod ready"
 
 # Short-lived client pods built from the approved image, with a restricted security context.
@@ -31,8 +34,8 @@ YAML
   "${K[@]}" wait --for=condition=Ready "pod/$1" --timeout=90s >/dev/null
 }
 trap '"${K[@]}" delete pod client-allowed client-denied --ignore-not-found --now >/dev/null 2>&1' EXIT
-client client-allowed 'access: app-client'
-client client-denied 'access: none'
+client client-allowed 'access: app-client' || die "labelled client did not become ready"
+client client-denied 'access: none' || die "unlabelled client did not become ready"
 sleep 5
 
 API='

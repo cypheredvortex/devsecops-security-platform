@@ -21,7 +21,9 @@ window, not a false-positive study. Falco reported no dropped events.
 ## Environment macro
 `app_container` lives in a separate file:
 - `env-cgroup.yaml` (verified): process in a `/kubepods` cgroup running as UID 10001.
-- `env-container-plugin.yaml` (**not verified**): uses container image and namespace fields.
+- `env-container-plugin.yaml` uses image and namespace fields from the official container plugin. Start it with
+  `FALCO_ENV=container-plugin scripts/falco.sh start` on the K3s host after installing the official package.
+  The project configuration points the plugin at the K3s CRI socket.
 
 ## Limits
 - With the cgroup macro, a process running under another UID in the app pod is not matched, and any other pod using
@@ -30,7 +32,7 @@ window, not a false-positive study. Falco reported no dropped events.
 - Not covered: reading the app's own memory or database, code injected into the running Python process, file
   changes by rename or chmod, activity in other namespaces.
 - No privileged container is run to test a successful escalation; Pod Security forbids it in this namespace.
-- Alerts go to a local file only. No forwarding, dashboard or retention.
+- The console reads alerts from the local file. Forwarding and retention are outside the lab.
 
 ## Sandbox-specific build changes (`falco/build/*.patch`)
 1. Ignore `EPERM` when raising `RLIMIT_MEMLOCK` (not needed on kernel 5.11+).

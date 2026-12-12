@@ -20,6 +20,7 @@ The live lab requires Docker Engine, K3s, kube-bench, the scanners and Falco on 
 After [installing the prerequisites](#install-ubuntu-2404-x86_64-root), run `sudo python3 main.py --lab` from
 a checkout on the host. It records the baseline and hardened audits, runs the strict local pipeline and starts Falco
 after a successful deployment. For a push-triggered CI demo, follow [the manual lab steps](#run).
+Set `FALCO_ENV=container-plugin` when launching the lab with the official Falco package and its container plugin.
 
 Pour la remise, lire le [guide de livraison](docs/LIVRAISON.md) et le [bilan de vérification](#acceptance-status).
 
@@ -83,6 +84,8 @@ Optional settings for `ci.env` when Docker Hub is unreachable:
 On WSL with Docker Desktop and a registry running inside the Ubuntu distro, install `skopeo` and set
 `REGISTRY_TRANSPORT=skopeo` so the publish stage can reach the WSL loopback registry. This transport requires an OCI
 export from Docker and verifies that the registry receives the scanned manifest digest.
+Docker Desktop and K3s can use different forwarding backends on WSL. The
+[delivery report](reports/verification-livraison.md) describes the forwarding issue observed during the Kubernetes tests.
 
 The base image still needs access to its distribution's package repositories. `ALLOW_DEGRADED=1` allows diagnostic
 scans during a Trivy outage. The publish stage requires both gates to pass with full coverage. Gate 2 blocks known image
@@ -102,13 +105,17 @@ New results go to `.run/` (ignored by git).
 ## Stop
     scripts/falco.sh stop; scripts/cluster.sh destroy; scripts/registry.sh stop
 
-## GitHub Actions (verified 2026-12-10)
+## GitHub Actions
 `.github/workflows/ci.yml` runs the same scripts: unit tests, source scan and gate 1, then build, image scan and
 gate 2. It needs no runner setup and no secrets. Publishing and deploying are not in the workflow because they
 need the local registry, the K3s cluster and the deployer kubeconfig. The scanners are pinned to the versions in
 `scripts/install-tools.sh` and their release checksums are verified before use.
 
-First real results (run 48572676277, commit `4c76b27`):
+On December 12, 2026, [run 48977514673](https://github.com/cypheredvortex/devsecops-security-platform/actions/runs/48977514673)
+passed the tests and both security gates for commit `da4eda1`. A local push of that commit also passed all eight
+stages through deployment by digest. See the [delivery audit](docs/LIVRAISON.md#vérification-de-livraison).
+
+Earlier results (run 48572676277, commit `4c76b27`):
 
 | Job | Result |
 |---|---|
@@ -129,21 +136,21 @@ variable; issue it with `TTL=24h` and rotate, or generate it on the runner.
 ## Acceptance status
 | ID | Criterion | Status | Evidence and limits |
 |---|---|---|---|
-| A1 | Application works | PASS | `reports/pipeline/app-tests.xml`: 16/16 |
-| A2 | Image builds | PASS | On the local Ubuntu base only |
+| A1 | Application and console tests | PASS | 48 application, console and gate tests on the delivery revision |
+| A2 | Image builds | PASS | Updated `python:3.12-alpine` image built locally and on GitHub |
 | A3 | Semgrep | PASS | `reports/source-scanning/` |
 | A4 | Gitleaks | PASS | Fictitious keys detected and blocked |
-| A5 | Trivy filesystem scan | **PARTIAL** | Misconfiguration scan works (found a real issue). CVE scan **blocked** |
-| A6 | Trivy image scan | PASS for blocking | GitHub Actions recorded OS package CVEs and blocked the build. The archived local release used degraded coverage |
+| A5 | Trivy filesystem scan | PASS | Trivy detected 11 findings in the dependency control and six in the Dockerfile control |
+| A6 | Trivy image scan | PASS | Historical Debian image blocked. Delivery image passed with OS and Python package coverage |
 | A7 | Security gates | PASS for blocking | Source rejection logs and GitHub Gate 2 provide evidence. Publishing now requires strict gate results |
 | A8 | Registry | PASS | Local registry; pulled back by digest |
 | A9 | Kubernetes deployment | PASS | K3s, not Kind |
 | A10 | kube-bench | PASS | `reports/cis-audit/before.*` |
 | A11 | Hardening | PASS | `kubernetes/` |
 | A12 | Before/after audit | PASS | 64/3/51 to 77/1/40 (pass/fail/warn) |
-| A13 | Falco operational | PASS | Patched source build, run on the host |
+| A13 | Falco operational | PASS | Original source build and official package verified on their respective lab hosts |
 | A14 | Custom rules | PASS | 7/7 rules fired; no alert during normal traffic |
-| A15 | End to end | **PARTIAL** | Archived commit-to-pod run used degraded scanning. A strict end-to-end release requires a clean image |
+| A15 | End to end | PASS | Local push of `da4eda1` passed both strict gates, published the approved digest and rolled out K3s |
 | A16 | Documentation | PASS | `docs/` |
 | A17 | Limitations documented | PASS | `docs/PROJECT_REPORT.md`, `docs/KUBERNETES_HARDENING.md` |
-| A18 | GitHub Actions workflow | **PASS for tests and gate 1** | Run 48572676277: 34 tests pass, gate 1 passes, gate 2 blocks 9 fixable HIGH CVEs in the base image (`reports/image-scanning/base-image-block-github.md`) |
+| A18 | GitHub Actions workflow | PASS | Run 48977514673 passed all three jobs |

@@ -18,6 +18,13 @@ La première exécution installe les dépendances vérifiées par empreinte. Le 
 Ubuntu dédiée avec les outils indiqués dans le [README](../README.md). Une fois la machine préparée, exécuter
 `sudo python3 main.py --lab` pour auditer le cluster, appliquer le durcissement et lancer la chaîne stricte.
 
+## Vérification de livraison
+
+Vérification du 12 décembre 2026. Le [workflow GitHub Actions 48977514673](https://github.com/cypheredvortex/devsecops-security-platform/actions/runs/48977514673)
+a validé les tests et les deux portes du commit `da4eda1`. Le même commit a passé les huit étapes du pipeline local
+après un `git push` vers un dépôt nu. Les deux portes se sont exécutées en mode strict et K3s a démarré l'image
+publiée par empreinte. Le [rapport de livraison](../reports/verification-livraison.md) détaille les résultats.
+
 ## 1. Exigence 1 : pipeline CI/CD sécurisé local qui bloque
 
 > « Créer une chaîne de déploiement qui bloque automatiquement le code si une faille est détectée, si des secrets
@@ -36,8 +43,8 @@ dans l'image bloquent à toute sévérité. La publication exige les deux verdic
 La politique est dans
 `security/policies/policy.json` et expliquée dans [SECURITY_POLICY.md](SECURITY_POLICY.md).
 
-Ordre de la chaîne, identique en local, sur GitLab et sur GitHub Actions : tests → analyse des sources → porte 1 →
-construction → analyse de l'image → porte 2 → registre par empreinte (`@sha256:`) → déploiement.
+Chaîne locale : tests → analyse des sources → porte 1 → construction → analyse de l'image → porte 2 → registre
+par empreinte (`@sha256:`) → déploiement. GitHub Actions exécute les mêmes étapes jusqu'à la porte 2.
 
 Démonstrations attendues :
 

@@ -9,15 +9,23 @@ PIDFILE="${FALCO_PIDFILE:-/run/devsecops-falco.pid}"
 case "${1:-}" in
   start)
     need falco
-    ENVF="$ROOT/falco/rules/env-${FALCO_ENV:-cgroup}.yaml"
-    EXTRA=()
-    [ "${FALCO_ENV:-cgroup}" = container-plugin ] && EXTRA=(-o 'load_plugins[]=container')
+    CONFIG="$ROOT/falco/falco.yaml"
+    MODE="${FALCO_ENV:-cgroup}"
     [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null && sleep 2
-    nohup falco -c "$ROOT/falco/falco.yaml" -r "$ENVF" -r "$ROOT/falco/rules/app_rules.yaml" "${EXTRA[@]}" -U \
+    case "$MODE" in
+      cgroup) ;;
+      container-plugin)
+        CONFIG="$OUT/container-plugin-config.yaml"
+        cat "$ROOT/falco/falco.yaml" "$ROOT/falco/container-plugin.yaml" > "$CONFIG"
+        ;;
+      *) die "FALCO_ENV must be cgroup or container-plugin" ;;
+    esac
+    nohup falco -c "$CONFIG" -r "$ROOT/falco/rules/env-$MODE.yaml" -r "$ROOT/falco/rules/app_rules.yaml" -U \
       >"$OUT/alerts.jsonl" 2>"$OUT/falco.log" &
     echo $! > "$PIDFILE"
     for _ in $(seq 60); do
       grep -q 'Opening .*syscall.* source' "$OUT/falco.log" "$OUT/alerts.jsonl" 2>/dev/null && break
+      kill -0 "$(cat "$PIDFILE")" 2>/dev/null || break
       sleep 1
     done
     sleep 12   # probe load and attach
