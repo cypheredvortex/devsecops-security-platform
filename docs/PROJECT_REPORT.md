@@ -29,8 +29,8 @@ le site de paquets Falco y étaient bloqués :
 - K3s remplace Kind ;
 - un script déclenché par `git push` remplace GitLab CI (le fichier `.gitlab-ci.yml` **n'a jamais été exécuté**) ;
 - l'image de base est construite depuis les archives Ubuntu ;
-- **la base de vulnérabilités de Trivy était inaccessible** : pip-audit couvre les seuls paquets Python, en mode
-  explicitement signalé « DEGRADED ». **Les CVE du système d'exploitation de l'image n'ont pas été vérifiées** ;
+- **la base de vulnérabilités de Trivy était inaccessible sur cette VM** : pip-audit a couvert les seuls paquets Python.
+  Le contrôle des CVE système a ensuite été vérifié sur GitHub Actions et la publication exige désormais une analyse stricte ;
 - Falco a été compilé depuis les sources avec deux correctifs propres à cette machine.
 
 ## 7. Mécanismes de sécurité
@@ -55,7 +55,8 @@ Un défaut réel a été trouvé par la chaîne : le compte de déploiement pouv
 Le détail figure dans [TESTING.md](TESTING.md).
 
 ## 9. Limites et risques résiduels
-- Critères partiels : analyse CVE par Trivy (A5, A6), pipeline GitLab (A7, A15).
+- Le pipeline GitLab reste à vérifier. Les résultats de GitHub Actions et de l'audit de livraison sont consignés
+  dans le [guide de livraison](LIVRAISON.md).
 - La politique de sécurité est lue dans le commit testé : un contributeur peut l'affaiblir sans revue obligatoire.
 - Pas de signature d'images ; registre local sans authentification.
 - Un runner GitLab de type shell exécute le code du dépôt sur l'hôte.
@@ -71,7 +72,5 @@ l'admission ; installer Falco officiel avec les métadonnées Kubernetes et tran
 de règles Semgrep du registre ; étendre les NetworkPolicies aux autres espaces de noms.
 
 ## 11. Conclusion
-Les trois capacités demandées (prévention, durcissement, détection) ont été démontrées par des exécutions réelles et
-reliées entre elles sur une même application. La chaîne n'est pas encore validée sur l'environnement cible ni sur
-GitLab, et l'analyse des CVE reste incomplète : ce sont les trois points à traiter avant de considérer le projet
-terminé.
+Les exécutions et leurs rapports couvrent la prévention, le durcissement et la détection sur une même application.
+Le [guide de livraison](LIVRAISON.md) donne la procédure actuelle et l'état de la vérification.

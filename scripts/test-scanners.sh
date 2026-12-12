@@ -24,9 +24,10 @@ trivy config --config security/trivy/trivy.yaml --skip-check-update --format jso
 check "trivy detects Dockerfile weaknesses" "$(jq '[.Results[]?.Misconfigurations[]?|select(.status=="FAIL" or .Status=="FAIL")]|length' "$OUT/trivy-config.json")"
 
 cp "$F/vulnerable-requirements.txt" "$TMP/requirements.txt"   # Trivy recognises files by name
-if trivy fs --config security/trivy/trivy.yaml --scanners vuln --format json --output "$OUT/trivy-vuln.json" "$TMP/requirements.txt" >"$OUT/trivy-vuln.log" 2>&1; then
+if trivy fs --config security/trivy/trivy.yaml --scanners vuln --format json --output "$OUT/trivy-vuln.json" "$TMP" >"$OUT/trivy-vuln.log" 2>&1; then
   check "trivy detects known CVEs" "$(jq '[.Results[]?.Vulnerabilities[]?]|length' "$OUT/trivy-vuln.json")"
 else
   log "UNVERIFIED trivy CVE detection: vulnerability scan could not run (see trivy-vuln.log)"
+  FAILED=1
 fi
 exit $FAILED

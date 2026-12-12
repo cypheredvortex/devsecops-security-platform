@@ -1,7 +1,7 @@
 # Testing
 
-Evidence is from commit `6bb3057bbc06` on 2026-12-05. Later commits add documentation, evidence and a guard in
-`cluster.sh` (tested separately).
+The table describes the original lab run from commit `6bb3057bbc06` on 2026-12-05. See the
+[delivery audit](LIVRAISON.md) for results from the updated launch and security gates.
 
 | Area | Command | Expected | Observed | Evidence in `reports/` |
 |---|---|---|---|---|
@@ -31,7 +31,7 @@ Evidence is from commit `6bb3057bbc06` on 2026-12-05. Later commits add document
 - A Falco test ran a binary that is not in the image.
 - Two admission tests passed through Pod Security instead of the image policy.
 
-## Not tested
-GitLab CI and Runner; WSL; Kind; `python:3.12-slim`; official Falco and `env-container-plugin.yaml`;
-`falco/build/build-falco.sh` as a single script (assembled from the steps run by hand); Trivy CVE detection.
-`install-tools.sh` was run only on a machine that already had the tools.
+## Outside the original lab run
+The original VM could only reach the Ubuntu base archive and the pip-audit backend. A later
+[GitHub Actions run](../reports/image-scanning/base-image-block-github.md) verified Trivy OS vulnerability detection.
+The original lab used K3s and a source-built Falco. GitLab CI and the installer on a fresh host remain unverified.

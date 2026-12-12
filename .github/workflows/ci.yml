@@ -4,8 +4,7 @@
 # Publish and deploy are not here: they need the local registry, the K3s cluster and the deployer
 # kubeconfig (see README.md and docs/LIVRAISON.md).
 #
-# A red image-gate is a real result: the strict policy blocks fixable HIGH/CRITICAL CVEs in the base
-# image. Update the base image, or record a dated exception in security/policies/exceptions.json.
+# The strict image gate blocks known CVEs at every severity, including findings without a fix.
 name: DevSecOps pipeline
 
 on:
@@ -29,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Run unit tests
@@ -49,7 +48,7 @@ jobs:
     needs: unit-tests
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }        # gitleaks scans the full history
+        with: { fetch-depth: 0, persist-credentials: false }  # gitleaks scans the full history
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Install pinned scanners
@@ -91,7 +90,7 @@ jobs:
     needs: source-security
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Download gate 1 reports
@@ -126,7 +125,7 @@ jobs:
           fi
           exit "$rc"
       - name: Show the gate 2 result
-        if: always()
+        if: always() && hashFiles('.run/image-scanning/gate-image.json') != ''
         run: |
           { echo '### Gate 2 verdict'; echo '```json'; head -c 8000 .run/image-scanning/gate-image.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload reports

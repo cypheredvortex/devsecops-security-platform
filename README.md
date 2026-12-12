@@ -3,20 +3,36 @@
 A small Flask API protected end to end: source and secret scanning, a release gate, image scanning, a digest-pinned
 registry, a hardened single-node Kubernetes cluster and Falco runtime detection.
 
-**Read [acceptance status](#acceptance-status) first.** It separates what was run from what was not.
+## Quick start
 
-Guide de livraison en français, avec la correspondance exigence → preuve : **[docs/LIVRAISON.md](docs/LIVRAISON.md)**.
+From the repository root, with Python 3.12 or later:
 
-## Where it was verified
-A cloud Linux VM (Ubuntu 24.04, kernel 6.18, 2 CPU, 8 GB), **not** Windows/WSL. Public container registries,
-GitLab.com and `download.falco.org` were blocked there, which led to these deviations:
+```text
+python main.py
+```
+
+Open [the security console](http://127.0.0.1:8091/). The first launch installs hash-verified dependencies
+in `.venv/console`. The dashboard opens the bundled pipeline, CIS and Falco evidence by default.
+Choose **Local workspace** for newly generated reports. The workload health probe uses `127.0.0.1:8081/healthz`
+by default. Use `--workload-port 8080` for an API already listening on port 8080.
+
+The live lab requires Docker Engine, K3s, kube-bench, the scanners and Falco on a dedicated Ubuntu host.
+After [installing the prerequisites](#install-ubuntu-2404-x86_64-root), run `sudo python3 main.py --lab` from
+a checkout on the host. It records the baseline and hardened audits, runs the strict local pipeline and starts Falco
+after a successful deployment. For a push-triggered CI demo, follow [the manual lab steps](#run).
+
+Pour la remise, lire le [guide de livraison](docs/LIVRAISON.md) et le [bilan de vérification](#acceptance-status).
+
+## Original lab environment
+The bundled cluster and release reports come from a cloud Linux VM (Ubuntu 24.04, kernel 6.18, 2 CPU, 8 GB).
+The VM could not reach public container registries, GitLab.com or `download.falco.org`.
 
 | Requested | Used | Reason |
 |---|---|---|
 | Kind | K3s v1.34.9 | Kind's node image needs a registry; K3s ships an offline image bundle |
 | GitLab CI + Runner | `.gitlab-ci.yml` (**never executed**) and a local `git push` hook running the same scripts | No GitLab access |
-| `python:3.12-slim` | Ubuntu 24.04 base built from the Ubuntu archive | No Docker Hub (the Dockerfile still defaults to the official image, untested) |
-| Trivy CVE scanning | `pip-audit` fallback, opt-in and labelled DEGRADED | Trivy's database could not be downloaded |
+| Official Python image | Ubuntu 24.04 base built from the Ubuntu archive | No Docker Hub on that VM. The default runtime now uses `python:3.12-alpine` with distribution updates |
+| Trivy CVE scanning | `pip-audit` fallback, labelled DEGRADED in the archived local run | Trivy's database could not be downloaded on that VM |
 | Official Falco | Falco 0.45.2 built from source with two VM-specific patches | Package host blocked |
 
 ## Components
@@ -31,7 +47,7 @@ distribution registry 3.0.0, K3s v1.34.9, kube-bench 0.17.0, Falco 0.45.2.
     .github/        GitHub Actions CI       .gitlab-ci.yml  same chain for a GitLab runner
 
 ## Install (Ubuntu 24.04 x86_64, root)
-Prerequisites: Docker Engine, about 15 GB free disk, 4 GB free RAM.
+Prerequisites: Docker Engine, internet access, about 15 GB free disk, 4 GB free RAM and Falco-compatible kernel support.
 
 > `cluster.sh start-hardened` changes kernel settings (`kernel.panic`, `vm.overcommit_memory`) on the host, which
 > under WSL2 means the whole WSL VM. It refuses to overwrite a K3s configuration it did not create.
@@ -59,17 +75,17 @@ Prerequisites: Docker Engine, about 15 GB free disk, 4 GB free RAM.
     git push /srv/lab/ci.git HEAD:main
 
 `git` needs a repository with at least one commit (the delivered one has its history).
-Settings for `ci.env` when registries or the Trivy database are unreachable:
+Optional settings for `ci.env` when Docker Hub is unreachable:
 
     export BASE_IMAGE=devsecops-base:noble       # build it first: docker/base/build-base.sh (needs mmdebstrap)
     export WHEELS_DIR=/srv/lab/wheels            # scripts/fetch-wheels.sh, then copy docker/wheels/*.whl there
-    export ALLOW_DEGRADED=1                      # pip-audit instead of Trivy CVE scan; see docs/SECURITY_POLICY.md
 
-With normal internet access set none of these. The strict gate may then **block** on fixable OS CVEs in the base
-image: that is the policy working, so update the base image or record an exception.
+The base image still needs access to its distribution's package repositories. `ALLOW_DEGRADED=1` allows diagnostic
+scans during a Trivy outage. The publish stage requires both gates to pass with full coverage. Gate 2 blocks known image
+CVEs at every severity, including findings without a fix. See the [security policy](docs/SECURITY_POLICY.md).
 
 ## Test and demonstrate
-    scripts/stage-test.sh                        # 16 application + 18 gate tests
+    scripts/stage-test.sh                        # application, console and gate tests
     scripts/test-scanners.sh                     # each scanner catches its fixture
     scripts/demo-reject.sh /srv/lab/ci.git       # Demo 1: secret, vulnerable code, vulnerable dependency
     ALLOW_DEGRADED=1 scripts/demo-reject-image.sh   # gate 2 rejects a bad image (drop the variable if Trivy works)
@@ -96,9 +112,9 @@ First real results (run 48572676277, commit `4c76b27`):
 | Source security, gate 1 (Semgrep, Gitleaks, Trivy, pip-audit) | PASS |
 | Image build and security, gate 2 | **BLOCKED**: 9 fixable HIGH CVEs in `python:3.12-slim` (glibc, OpenSSL, zstd) |
 
-Gate 2 did its job: the base image is not clean, so nothing is published. Proof and fix options:
-`reports/image-scanning/base-image-block-github.md`. Update the base image, or add a dated exception; do not
-weaken the rule.
+Gate 2 stopped the release. The [GitHub run report](reports/image-scanning/base-image-block-github.md) records the
+findings under the policy used on December 10. The Docker build now applies distribution updates, and the updated
+image policy blocks every reported CVE.
 
 ## GitLab (not yet verified)
 Push to a GitLab project, register a shell runner tagged `devsecops-local` on this host, add the protected File
@@ -114,8 +130,8 @@ variable; issue it with `TTL=24h` and rotate, or generate it on the runner.
 | A3 | Semgrep | PASS | `reports/source-scanning/` |
 | A4 | Gitleaks | PASS | Fictitious keys detected and blocked |
 | A5 | Trivy filesystem scan | **PARTIAL** | Misconfiguration scan works (found a real issue). CVE scan **blocked** |
-| A6 | Trivy image scan | **PARTIAL** | Secret and misconfiguration scan work. **No OS package CVEs checked** |
-| A7 | Security gates | **PARTIAL** | Accept and reject shown with the local push pipeline, in degraded mode. GitLab not run |
+| A6 | Trivy image scan | PASS for blocking | GitHub Actions recorded OS package CVEs and blocked the build. The archived local release used degraded coverage |
+| A7 | Security gates | PASS for blocking | Source rejection logs and GitHub Gate 2 provide evidence. Publishing now requires strict gate results |
 | A8 | Registry | PASS | Local registry; pulled back by digest |
 | A9 | Kubernetes deployment | PASS | K3s, not Kind |
 | A10 | kube-bench | PASS | `reports/cis-audit/before.*` |
@@ -123,7 +139,7 @@ variable; issue it with `TTL=24h` and rotate, or generate it on the runner.
 | A12 | Before/after audit | PASS | 64/3/51 to 77/1/40 (pass/fail/warn) |
 | A13 | Falco operational | PASS | Patched source build, run on the host |
 | A14 | Custom rules | PASS | 7/7 rules fired; no alert during normal traffic |
-| A15 | End to end | **PARTIAL** | Commit to running pod works locally; CVE stage degraded, GitLab not run |
+| A15 | End to end | **PARTIAL** | Archived commit-to-pod run used degraded scanning. A strict end-to-end release requires a clean image |
 | A16 | Documentation | PASS | `docs/` |
 | A17 | Limitations documented | PASS | `docs/PROJECT_REPORT.md`, `docs/KUBERNETES_HARDENING.md` |
 | A18 | GitHub Actions workflow | **PASS for tests and gate 1** | Run 48572676277: 34 tests pass, gate 1 passes, gate 2 blocks 9 fixable HIGH CVEs in the base image (`reports/image-scanning/base-image-block-github.md`) |

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>DevSecOps · Security Console</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='console.css') }}">
+  <script type="module" src="{{ url_for('static', filename='console.js') }}"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Console sidebar">
+      <a class="brand" href="#overview">
+        <span class="mark" aria-hidden="true"><span></span></span>
+        <span><strong>DevSecOps</strong><small>Security Console</small></span>
+      </a>
+      <nav aria-label="Console">
+        <p class="nav-label">Workspace</p>
+        <a data-page="overview" href="#overview"><span class="nav-icon" aria-hidden="true">▦</span>Overview</a>
+        <a data-page="pipeline" href="#pipeline"><span class="nav-icon" aria-hidden="true">⇶</span>Release pipeline</a>
+        <a data-page="audit" href="#audit"><span class="nav-icon" aria-hidden="true">◈</span>Cluster audit</a>
+        <a data-page="runtime" href="#runtime"><span class="nav-icon" aria-hidden="true">⌁</span>Runtime detection</a>
+      </nav>
+      <div class="sidebar-foot"><span class="terminal-icon" aria-hidden="true">›_</span><div><strong>Local workspace</strong><small>Read-only console</small></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="toolbar">
+        <div class="toolbar-context">
+          <button type="button" class="secondary mobile-menu" id="menu" aria-expanded="false" aria-controls="sidebar" aria-label="Toggle navigation">☰</button>
+          <span class="breadcrumb">Workspace <span aria-hidden="true">/</span> <strong id="breadcrumb">Overview</strong></span>
+        </div>
+        <div class="toolbar-controls">
+          <label class="sr-only" for="dataset">Evidence dataset</label>
+          <select id="dataset"><option value="archive">Bundled archive</option><option value="local">Local workspace</option></select>
+          <button type="button" id="refresh" class="secondary" title="Reread evidence and check workload health"><span aria-hidden="true">↻</span> Refresh</button>
+        </div>
+      </header>
+      <main id="content" tabindex="-1">
+        <header class="page-heading" id="page-heading"></header>
+        <div class="summary-line" id="summary"></div>
+        <p class="sr-only" id="announcement" role="status"></p>
+        <p id="message" class="notice" role="alert" hidden></p>
+        <div id="view" aria-busy="true"><p class="empty">Reading workspace evidence…</p></div>
+        <noscript><p class="notice">Enable JavaScript to browse workspace evidence.</p></noscript>
+      </main>
+    </div>
+  </div>
+  <dialog id="details" aria-labelledby="detail-title">
+    <header><h2 id="detail-title">Record details</h2><button type="button" id="close-details" class="secondary" aria-label="Close details">×</button></header>
+    <div id="detail-body"></div>
+  </dialog>
+</body>
+</html>

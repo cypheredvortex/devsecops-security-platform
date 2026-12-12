@@ -1,7 +1,7 @@
 # BASE_IMAGE must provide python3 with the venv module.
-#   default:            python:3.12-slim (official)
+#   default:            python:3.12-alpine (official)
 #   without Docker Hub: devsecops-base:noble  (see docker/base/build-base.sh)
-ARG BASE_IMAGE=python:3.12-slim
+ARG BASE_IMAGE=python:3.12-alpine
 
 FROM ${BASE_IMAGE} AS build
 WORKDIR /build
@@ -16,7 +16,17 @@ RUN python3 -m venv /opt/venv \
 FROM ${BASE_IMAGE}
 LABEL org.opencontainers.image.title="devsecops-app"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH=/opt/venv/bin:$PATH
-RUN echo 'app:x:10001:10001::/nonexistent:/usr/sbin/nologin' >> /etc/passwd \
+RUN set -eu; \
+    if command -v apk >/dev/null 2>&1; then \
+        apk upgrade --no-cache; \
+    else \
+        apt-get update; \
+        apt-get upgrade -y; \
+        rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    if python3 -m pip --version >/dev/null 2>&1; then python3 -m pip uninstall -y pip; fi; \
+    rm -f /usr/local/lib/python*/ensurepip/_bundled/pip-*.whl; \
+    echo 'app:x:10001:10001::/nonexistent:/bin/false' >> /etc/passwd \
  && echo 'app:x:10001:' >> /etc/group \
  && mkdir /data && chown 10001:10001 /data
 COPY --from=build /opt/venv /opt/venv

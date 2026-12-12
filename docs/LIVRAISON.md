@@ -5,6 +5,19 @@ trouve chaque preuve. Les rapports de `reports/` sont les résultats réels des 
 [TESTING.md](TESTING.md) ; le bilan complet, avec les écarts et les limites, est dans
 [PROJECT_REPORT.md](PROJECT_REPORT.md).
 
+## Lancer la démonstration
+
+À la racine du dépôt avec Python 3.12 ou une version ultérieure :
+
+```text
+python main.py
+```
+
+Ouvrir [la console locale](http://127.0.0.1:8091/). Elle affiche les rapports archivés dès le premier chargement.
+La première exécution installe les dépendances vérifiées par empreinte. Le laboratoire complet utilise une machine
+Ubuntu dédiée avec les outils indiqués dans le [README](../README.md). Une fois la machine préparée, exécuter
+`sudo python3 main.py --lab` pour auditer le cluster, appliquer le durcissement et lancer la chaîne stricte.
+
 ## 1. Exigence 1 : pipeline CI/CD sécurisé local qui bloque
 
 > « Créer une chaîne de déploiement qui bloque automatiquement le code si une faille est détectée, si des secrets
@@ -16,10 +29,11 @@ trouve chaque preuve. Les rapports de `reports/` sont les résultats réels des 
 | Secrets en clair (clés, mots de passe), y compris dans l'historique Git | Gitleaks (arbre de travail **et** historique complet) | `reports/source-scanning/rejected-commits/secret.log`, `gitleaks-history.*` |
 | Dépendances vulnérables | Trivy (`vuln`) et pip-audit en mode dégradé | `reports/source-scanning/pip-audit-*`, `scanner-controls/pip-audit.*` |
 | Image Docker vulnérable ou mal configurée | Trivy image + audit des paquets Python de l'image | `reports/image-scanning/trivy-image-*`, `rejected-image/gate.log` |
-| Erreur d'un scanner (rapport absent, vide, illisible) | `scripts/gate.py`, échec fermé | `security/tests/test_gate.py` (18 tests) |
+| Erreur d'un scanner (rapport absent, vide, illisible) | `scripts/gate.py`, échec fermé | `security/tests/test_gate.py` |
 
-Le blocage est décidé **par une seule porte**, `scripts/gate.py`, qui rend `PASS`, `BLOCKED` ou `ERROR`. Une erreur
-de scanner est traitée comme un blocage, jamais comme un succès. La politique est dans
+Les deux portes utilisent `scripts/gate.py`, qui rend `PASS`, `BLOCKED` ou `ERROR`. Les vulnérabilités détectées
+dans l'image bloquent à toute sévérité. La publication exige les deux verdicts `PASS` avec une couverture complète.
+La politique est dans
 `security/policies/policy.json` et expliquée dans [SECURITY_POLICY.md](SECURITY_POLICY.md).
 
 Ordre de la chaîne, identique en local, sur GitLab et sur GitHub Actions : tests → analyse des sources → porte 1 →
@@ -56,7 +70,7 @@ sondes du kubelet et 15 s d'inactivité ne produisent **aucune** alerte.
 
 Sans Docker, sans cluster, sans réseau : les deux suites de tests.
 
-    python3 -m pytest app/tests security/tests -q        # 34 tests : 16 application + 18 porte
+    python3 -m pytest app security/tests -q
 
 Lire ensuite, dans cet ordre :
 
@@ -84,12 +98,12 @@ Environ 15 Go de disque et 4 Go de mémoire libres sont nécessaires.
 
 Ces limites sont assumées et documentées ; elles ne sont pas cachées.
 
-- **Analyse CVE du système d'exploitation de l'image : non vérifiée sur la machine de validation.** La base de
-  vulnérabilités de Trivy y était inaccessible. Le mode `ALLOW_DEGRADED=1` est explicitement signalé « DEGRADED » et
-  ne couvre que les paquets Python. Il n'est pas activé dans les fichiers CI.
+- **Première validation sur la VM** : la base de vulnérabilités de Trivy était inaccessible. Le mode
+  `ALLOW_DEGRADED=1` couvre les paquets Python. La version de livraison refuse de publier une image sur la base
+  d'un résultat dégradé.
   Le 2026-12-10, GitHub Actions a pu télécharger cette base : Trivy a trouvé 9 CVE HIGH corrigeables dans
   `python:3.12-slim`, et la porte 2 les a bloquées. Preuve : `reports/image-scanning/base-image-block-github.md`.
-  L'image de base doit être mise à jour avant toute publication ; la règle ne doit pas être affaiblie.
+  L'image par défaut utilise désormais une base Alpine mise à jour pendant la construction.
 - **GitLab CI n'a jamais été exécuté** : GitLab.com était inaccessible. GitHub Actions, lui, a exécuté la même
   chaîne le 2026-12-10 (voir le tableau ci-dessus). Les scripts sont identiques dans les trois cas.
 - **Kind n'a pas été utilisé** : l'image de Kind exige un registre. K3s a un paquet d'images hors ligne.

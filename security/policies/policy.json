@@ -1,8 +1,8 @@
 {
-  "semgrep":   {"block": ["ERROR"], "warn": ["WARNING", "INFO"]},
+  "semgrep":   {"block": ["ERROR", "WARNING", "INFO"], "warn": []},
   "gitleaks":  {"block_all": true},
-  "dependencies": {"block": ["CRITICAL", "HIGH"], "warn": ["MEDIUM", "LOW", "UNKNOWN"]},
+  "dependencies": {"block": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"], "warn": []},
   "misconfig": {"block": ["CRITICAL", "HIGH"], "warn": ["MEDIUM", "LOW"]},
-  "image":     {"block": ["CRITICAL", "HIGH"], "warn": ["MEDIUM", "LOW", "UNKNOWN"], "block_unfixed": false},
+  "image":     {"block": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"], "warn": [], "block_unfixed": true},
   "exceptions": {"max_validity_days": 90}
 }

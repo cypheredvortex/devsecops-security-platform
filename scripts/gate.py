@@ -8,6 +8,7 @@ import datetime as dt
 import fnmatch
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -59,7 +60,10 @@ def semgrep(directory, policy):
 
 def gitleaks(directory, _policy):
     for name in ("gitleaks-tree", "gitleaks-history"):
-        for r in load_report(directory, name) or []:
+        data = load_report(directory, name)
+        if not isinstance(data, list):
+            raise ScanError(f"{name}: expected a list of findings")
+        for r in data:
             # The secret value itself is never copied into gate output.
             yield finding("gitleaks", r["RuleID"], r["File"], "SECRET",
                           f"line {r['StartLine']} {r.get('Commit', '')[:8]}".strip(), "BLOCK")
@@ -83,6 +87,30 @@ def trivy(data, tool, vuln_rules, mis_rules, block_unfixed=True):
             yield finding(tool, s["RuleID"], target, "SECRET", f"line {s.get('StartLine')}", "BLOCK")
 
 
+def check_trivy_image(data, name, image_id):
+    metadata = data.get("Metadata", {})
+    if data.get("ArtifactType") != "container_image" or metadata.get("ImageID") != image_id:
+        raise ScanError(f"{name}: report does not identify the built image")
+    if name == "trivy-image-vuln":
+        require_inventory(data, name, "os-pkgs", "OS")
+        require_inventory(data, name, "lang-pkgs", "Python", package_type="python-pkg")
+
+
+def require_inventory(data, name, package_class, label, package_type=None):
+    for result in data.get("Results") or []:
+        if (result.get("Class") == package_class and result.get("Packages")
+                and (package_type is None or result.get("Type") == package_type)):
+            return
+    raise ScanError(f"{name}: missing {label} package inventory")
+
+
+def image_config(directory, policy, image_id):
+    name = "trivy-image-config"
+    data = load_report(directory, name)
+    check_trivy_image(data, name, image_id)
+    yield from trivy(data, name, policy["image"], policy["misconfig"])
+
+
 def pip_audit(directory, name):
     data = load_report(directory, name, ok_codes=(0, 1))
     deps = data.get("dependencies")
@@ -98,10 +126,15 @@ def pip_audit(directory, name):
                           f"{d['name']} {d['version']} fixed in {', '.join(v['fix_versions']) or 'none'}", "BLOCK")
 
 
-def dependency_scan(directory, trivy_name, audit_name, rules, policy, degraded, notes, block_unfixed=True):
+def dependency_scan(directory, trivy_name, audit_name, rules, policy, degraded, notes,
+                    block_unfixed=True, image_id=None):
     """Trivy is authoritative. pip-audit replaces it only when degraded mode is explicitly requested."""
     try:
         data = load_report(directory, trivy_name)
+        if image_id is not None:
+            check_trivy_image(data, trivy_name, image_id)
+        elif trivy_name == "trivy-deps":
+            require_inventory(data, trivy_name, "lang-pkgs", "Python", package_type="pip")
         yield from trivy(data, trivy_name, rules, policy["misconfig"], block_unfixed)
     except ScanError as exc:
         if not degraded:
@@ -130,6 +163,7 @@ def load_exceptions(path, policy, notes):
 
 def evaluate(stage, directory, policy, exceptions_file, degraded):
     findings, errors, notes = [], [], []
+    image_id = None
     if stage == "source":
         checks = [
             lambda: semgrep(directory, policy),
@@ -140,11 +174,16 @@ def evaluate(stage, directory, policy, exceptions_file, degraded):
                           policy["dependencies"], policy["misconfig"]),
         ]
     else:
+        try:
+            image_id = (directory.parent / "pipeline" / "image.id").read_text().strip()
+            if not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
+                raise ValueError("expected a sha256 image ID")
+        except (OSError, ValueError) as exc:
+            errors.append(f"cannot identify the built image: {exc}")
         checks = [
             lambda: dependency_scan(directory, "trivy-image-vuln", "pip-audit-image", policy["image"],
-                                    policy, degraded, notes, policy["image"]["block_unfixed"]),
-            lambda: trivy(load_report(directory, "trivy-image-config"), "trivy-image-config",
-                          policy["image"], policy["misconfig"]),
+                                    policy, degraded, notes, policy["image"]["block_unfixed"], image_id),
+            lambda: image_config(directory, policy, image_id),
         ]
     for check in checks:
         try:
@@ -166,8 +205,11 @@ def evaluate(stage, directory, policy, exceptions_file, degraded):
                 f["exception"] = e["id"]
     blocked = [f for f in findings if f["action"] == "BLOCK"]
     verdict = "ERROR" if errors else "BLOCKED" if blocked else "PASS"
-    return dict(stage=stage, verdict=verdict, degraded=any(n.startswith("DEGRADED") for n in notes),
-                errors=errors, notes=notes, findings=findings)
+    result = dict(stage=stage, verdict=verdict, degraded=any(n.startswith("DEGRADED") for n in notes),
+                  errors=errors, notes=notes, findings=findings)
+    if stage == "image":
+        result["image_id"] = image_id
+    return result
 
 
 def main():
